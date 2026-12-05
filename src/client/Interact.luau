@@ -73,6 +73,9 @@ local function describe(t: Instance): (string, Color3)
 	if t.Name == "Padlock" then
 		return Config.T("pPeck"), Color3.fromRGB(255, 204, 26)
 	end
+	if t.Name == "TrashCan" then
+		return Config.T("pTrash"), Color3.fromRGB(150, 220, 160)
+	end
 	local m = t :: Model
 	if m.Parent and m.Parent.Name == "CoopBirds" then
 		local b = m:GetAttribute("Breed")
@@ -105,6 +108,16 @@ local function candidates(out: { Instance })
 		local f = workspace:FindFirstChild(n)
 		if f then
 			for _, m in f:GetChildren() do
+				table.insert(out, m)
+			end
+		end
+	end
+	local cans = workspace:FindFirstChild("TrashCans")
+	if cans then
+		local t = workspace:GetServerTimeNow()
+		for _, m in cans:GetChildren() do
+			local r = m:GetAttribute("ReadyAt")
+			if typeof(r) ~= "number" or r <= t then
 				table.insert(out, m)
 			end
 		end

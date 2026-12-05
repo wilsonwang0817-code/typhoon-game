@@ -145,19 +145,19 @@ function PigeonModel.build(opts: Opts?): Model
 	for _, side in { "L", "R" } do
 		local s = side == "L" and -1 or 1
 		local A, Hh, Pp = PigeonModel.ARM, PigeonModel.HAND, PigeonModel.PRIM
-		local arm = mk(model, "Arm" .. side, Vector3.new(A, 0.22, 1.55), wingC, nil, mat)
-		local hand = mk(model, "HandPart" .. side, Vector3.new(Hh, 0.18, 1.35), wingC, nil, mat)
-		local prim = mk(model, "Prim" .. side, Vector3.new(Pp, 0.14, 1.45), tipC, nil, mat)
+		local arm = mk(model, "Arm" .. side, Vector3.new(A, 0.22, 1.1), wingC, nil, mat)
+		local hand = mk(model, "HandPart" .. side, Vector3.new(Hh, 0.18, 0.95), wingC, nil, mat)
+		local prim = mk(model, "Prim" .. side, Vector3.new(Pp, 0.14, 1.0), tipC, nil, mat)
 		if breed.bars then
 			for k = 0, 1 do
 				local bar = mk(model, "Bar", Vector3.new(A * 0.9, 0.24, 0.18), Color3.fromRGB(40, 44, 52))
-				bar.CFrame = arm.CFrame * CFrame.new(0, 0, 0.1 + k * 0.4)
+				bar.CFrame = arm.CFrame * CFrame.new(0, 0, k * 0.32)
 				weldTo(arm, bar)
 			end
 		end
 		for k = 0, 2 do
-			local f = mk(model, "Feather", Vector3.new(0.9, 0.12, 0.28), darker(tipC, 0.8), nil, mat)
-			f.CFrame = prim.CFrame * CFrame.new(s * 0.25, 0, 0.75 - k * 0.15) * CFrame.Angles(0, s * (0.15 + k * 0.12), 0)
+			local f = mk(model, "Feather", Vector3.new(0.9, 0.12, 0.24), darker(tipC, 0.8), nil, mat)
+			f.CFrame = prim.CFrame * CFrame.new(s * 0.25, 0, 0.5 - k * 0.12) * CFrame.Angles(0, s * (0.15 + k * 0.12), 0)
 			weldTo(prim, f)
 		end
 		if breed.glow or mutation == "neon" then

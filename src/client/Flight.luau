@@ -393,16 +393,22 @@ function Flight.start()
 	local hitRemote = Remotes:WaitForChild("Hit") :: RemoteEvent
 	local tpRemote = Remotes:WaitForChild("Teleport") :: RemoteEvent
 	task.spawn(function()
-		local pending: { [Instance]: boolean } = {}
+		-- remember when we asked; if the server didn't accept (lag), ask again a moment later
+		local pending: { [Instance]: number } = {}
 		while true do
-			task.wait(0.15)
+			task.wait(0.12)
 			local food = workspace:FindFirstChild("Food")
-			if root and food and st.mode == "ground" then
-				local range = 6
+			if root and food then
+				local t = os.clock()
 				for _, m in food:GetChildren() do
-					if m:IsA("Model") and m.PrimaryPart and not pending[m] and (m.PrimaryPart.Position - st.pos).Magnitude < range then
-						pending[m] = true
-						eatRemote:FireServer(m)
+					if m:IsA("Model") and m.PrimaryPart then
+						local p = m.PrimaryPart.Position
+						local flat = Vector3.new(p.X - st.pos.X, 0, p.Z - st.pos.Z).Magnitude
+						local low = st.pos.Y - p.Y < 5 and st.pos.Y - p.Y > -2
+						if flat < 7 and low and (pending[m] == nil or t - pending[m] > 0.8) then
+							pending[m] = t
+							eatRemote:FireServer(m)
+						end
 					end
 				end
 			end

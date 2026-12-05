@@ -94,7 +94,26 @@ Config.Raid = { FirstAt = 180, Every = 360, Warning = 25, Duration = 90, LockHPP
 Config.LockSeconds = 60
 Config.LockCooldown = 90
 Config.InteractRange = 10
-Config.Pickups = { crumb = 5, hotdog = 40, suit = 15 }
+-- Food pays base + this many seconds of your coop income, so it stays useful as you grow.
+Config.Food = {
+	crumb = { base = 5, secs = 2 },
+	fries = { base = 12, secs = 4 },
+	pizza = { base = 30, secs = 10 },
+	hotdog = { base = 40, secs = 12 },
+	suit = { base = 15, secs = 3 },
+}
+Config.TrashCooldown = 45
+Config.MaxPizza = 8
+
+-- Fairness: free rewards for everyone, and protection for small coops.
+Config.GiftEvery = 600 -- seconds online between free gifts
+Config.GiftSecs = 90 -- a gift pays this many seconds of income (minimum GiftMin)
+Config.GiftMin = 150
+Config.DailyBase = 250 -- daily login reward x streak day (max 7)
+Config.ProtectIncome = 20 -- coops earning less than this per second can't be robbed
+Config.ProtectRatio = 3 -- nor can coops earning 3x less than the thief
+Config.RaidLuckSeconds = 180 -- winning a raid gives everyone free Server Luck
+Config.VIPMult = 1.5
 
 local S = {}
 S.en = {
@@ -132,7 +151,7 @@ S.en = {
 	store_coins = "Coin bag",
 	store_coins_d = "+5,000 coins",
 	store_vip = "VIP Coop",
-	store_vip_d = "Your coop earns double coins forever",
+	store_vip_d = "Your coop earns 50% more coins forever",
 	store_bag = "Pigeon backpack",
 	store_bag_d = "Carry +1 pigeon forever",
 	soon = "Coming soon",
@@ -159,6 +178,13 @@ S.en = {
 	tLuck = "%s turned on Server Luck x2!",
 	tBought = "Thanks for your purchase!",
 	tRareSpawn = "A %s appeared somewhere in the city!",
+	pTrash = "Knock over",
+	tProtected = "This coop is protected (new player or much smaller than yours)",
+	btnGift = "Free gift!",
+	btnGiftWait = "Gift %s",
+	tGift = "Free gift: +%s coins",
+	tDaily = "Day %d login bonus: +%s coins",
+	tRaidLuck = "Raid won! Free Server Luck x2 for everyone",
 	raidWarn = "PEST CONTROL RAID in %ds",
 	raidActive = "RAID! Break the cage lock · %ds",
 	raidWin = "The flock broke free! Pigeons are returning home",
@@ -226,7 +252,7 @@ S.zh = {
 	store_coins = "金幣袋",
 	store_coins_d = "+5,000 金幣",
 	store_vip = "VIP 鴿舍",
-	store_vip_d = "鴿舍收入永久雙倍",
+	store_vip_d = "鴿舍收入永久 +50%",
 	store_bag = "鴿子背包",
 	store_bag_d = "永久多帶 1 隻鴿子",
 	soon = "即將推出",
@@ -253,6 +279,13 @@ S.zh = {
 	tLuck = "%s 開啟了全伺服器幸運 x2！",
 	tBought = "感謝購買！",
 	tRareSpawn = "城市某處出現了一隻 %s！",
+	pTrash = "撞倒垃圾桶",
+	tProtected = "這個鴿舍受到保護（新玩家，或規模比你小很多）",
+	btnGift = "領免費禮物！",
+	btnGiftWait = "禮物 %s",
+	tGift = "免費禮物：+%s 金幣",
+	tDaily = "第 %d 天登入獎勵：+%s 金幣",
+	tRaidLuck = "掃蕩勝利！全伺服器免費幸運 x2",
 	raidWarn = "PEST CONTROL 掃蕩倒數 %d 秒",
 	raidActive = "掃蕩中！打破鳥籠的鎖 · %d 秒",
 	raidWin = "鴿群逃出來了！鴿子正在飛回家",

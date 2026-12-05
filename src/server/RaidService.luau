@@ -66,6 +66,11 @@ local function win()
 		Net.say("FREEDOM!", padlock.Position + Vector3.new(0, 8, 0), Color3.fromRGB(120, 230, 140))
 	end
 	toastAll("raidWin")
+	local t = now()
+	local cur = workspace:GetAttribute("LuckUntil")
+	local base = if typeof(cur) == "number" and cur > t then cur else t
+	workspace:SetAttribute("LuckUntil", base + Config.RaidLuckSeconds)
+	task.delay(3, toastAll, "tRaidLuck")
 end
 
 local function fail()

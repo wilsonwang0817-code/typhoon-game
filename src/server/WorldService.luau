@@ -61,6 +61,21 @@ local function spawnFood(kind: string, pos: Vector3)
 				core = c
 			end
 		end
+	elseif kind == "fries" then
+		core = P(m, Vector3.new(1.2, 1.1, 0.8), CFrame.new(pos + Vector3.new(0, 0.55, 0)) * CFrame.Angles(0, rng:NextNumber(0, 3), 0.2), Color3.fromRGB(214, 40, 40), M.SmoothPlastic)
+		core.CanQuery = false
+		for _ = 1, 6 do
+			local f = P(m, Vector3.new(0.18, 1.2, 0.18), core.CFrame * CFrame.new(rng:NextNumber(-0.4, 0.4), 0.6, rng:NextNumber(-0.25, 0.25)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), 0, rng:NextNumber(-0.3, 0.3)), Color3.fromRGB(250, 205, 70), M.SmoothPlastic)
+			f.CanQuery = false
+		end
+	elseif kind == "pizza" then
+		core = P(m, Vector3.new(0.25, 2.2, 2.2), CFrame.new(pos + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), math.pi / 2), Color3.fromRGB(240, 196, 90), M.SmoothPlastic)
+		core.Shape = Enum.PartType.Cylinder
+		core.CanQuery = false
+		for _ = 1, 4 do
+			local pep = P(m, Vector3.new(0.12, 0.45, 0.45), CFrame.new(pos + Vector3.new(rng:NextNumber(-0.6, 0.6), 0.3, rng:NextNumber(-0.6, 0.6))) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(190, 50, 40), M.SmoothPlastic, Enum.PartType.Cylinder)
+			pep.CanQuery = false
+		end
 	else
 		core = P(m, Vector3.new(2, 0.6, 0.7), CFrame.new(pos + Vector3.new(0, 0.35, 0)), Color3.fromRGB(232, 179, 106), M.SmoothPlastic)
 		core.CanQuery = false
@@ -76,6 +91,45 @@ local function spawnFood(kind: string, pos: Vector3)
 	ring.CastShadow = false
 	m.PrimaryPart = core
 	m.Parent = folders.Food
+end
+
+local function foodValue(player: Player, kind: string): number
+	local f = Config.Food[kind] or Config.Food.crumb
+	return f.base + math.floor(PS.attrN(player, "Income", 0) * f.secs)
+end
+
+local function countFood(kind: string, near: Vector3?, radius: number?): number
+	local n = 0
+	for _, m in folders.Food:GetChildren() do
+		if m:GetAttribute("Kind") == kind and m:IsA("Model") and m.PrimaryPart then
+			if not near or (m.PrimaryPart.Position - near).Magnitude < (radius or 20) then
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
+local roofParams = RaycastParams.new()
+roofParams.FilterType = Enum.RaycastFilterType.Exclude
+local function randomRoof(): Vector3?
+	for _ = 1, 8 do
+		local x = rng:NextNumber(-370, 370)
+		local z = rng:NextNumber(-370, 370)
+		local hit = workspace:Raycast(Vector3.new(x, 420, z), Vector3.new(0, -460, 0), roofParams)
+		if hit and hit.Normal.Y > 0.9 and hit.Position.Y > 14 then
+			local onPlot = false
+			for _, pl in Layout.PLOTS do
+				if math.abs(hit.Position.X - pl.X) < 30 and math.abs(hit.Position.Z - pl.Z) < 30 then
+					onPlot = true
+				end
+			end
+			if not onPlot then
+				return hit.Position
+			end
+		end
+	end
+	return nil
 end
 
 local function randomCrumbPos(): Vector3
@@ -126,8 +180,9 @@ local function buildPerson(kind: string): (Model, BasePart, BasePart?)
 	root.CanQuery = false
 	m.PrimaryPart = root
 	local suit = kind == "suit"
-	local pants = suit and Color3.fromRGB(42, 47, 56) or Color3.fromRGB(59, 74, 107)
-	local top = suit and Color3.fromRGB(54, 60, 72) or SHIRT[rng:NextInteger(1, #SHIRT)]
+	local granny = kind == "grandma"
+	local pants = suit and Color3.fromRGB(42, 47, 56) or (granny and Color3.fromRGB(120, 112, 130) or Color3.fromRGB(59, 74, 107))
+	local top = suit and Color3.fromRGB(54, 60, 72) or (granny and Color3.fromRGB(128, 70, 150) or SHIRT[rng:NextInteger(1, #SHIRT)])
 	local skin = SKIN[rng:NextInteger(1, #SKIN)]
 	local parts = {}
 	local function add(p: BasePart)
@@ -146,7 +201,7 @@ local function buildPerson(kind: string): (Model, BasePart, BasePart?)
 		add(P(m, Vector3.new(0.4, 1.4, 1.8), CFrame.new(1.7, 3.2, 0), Color3.fromRGB(74, 51, 36), M.Leather))
 		add(P(m, Vector3.new(1.7, 0.5, 1.7), CFrame.new(0, 8.1, 0.05), Color3.fromRGB(30, 30, 30), M.SmoothPlastic))
 	else
-		add(P(m, Vector3.new(1.7, 0.8, 1.7), CFrame.new(0, 7.9, 0.1), HAIR[rng:NextInteger(1, #HAIR)], M.SmoothPlastic))
+		add(P(m, Vector3.new(1.7, 0.8, 1.7), CFrame.new(0, 7.9, 0.1), granny and Color3.fromRGB(235, 235, 240) or HAIR[rng:NextInteger(1, #HAIR)], M.SmoothPlastic))
 	end
 	local dog: BasePart? = nil
 	if kind == "dog" then
@@ -232,8 +287,9 @@ local function splatNPC(n: NPC, owner: Player)
 	local key = n.id .. ":" .. owner.UserId
 	if n.kind == "suit" and (suitPaid[key] or 0) < os.clock() then
 		suitPaid[key] = os.clock() + 20
-		PS.addCoins(owner, Config.Pickups.suit)
-		PS.say(owner, "+" .. Config.Pickups.suit, Color3.fromRGB(255, 220, 90))
+		local v = foodValue(owner, "suit")
+		PS.addCoins(owner, v)
+		PS.say(owner, "+" .. v, Color3.fromRGB(255, 220, 90))
 	end
 end
 
@@ -555,6 +611,105 @@ local function step(dt: number)
 	end
 end
 
+------------------------------------------------------------------ extra food sources
+type Can = { model: Model, body: BasePart, lid: BasePart, home: CFrame, lidHome: CFrame, readyAt: number }
+local cans: { [Model]: Can } = {}
+
+local function addCan(pos: Vector3)
+	local m = Instance.new("Model")
+	m.Name = "TrashCan"
+	local body = vcyl(m, 3.6, 2.6, CFrame.new(pos + Vector3.new(0, 1.8, 0)), Color3.fromRGB(46, 110, 70), M.Metal)
+	body.CanCollide = true
+	local lid = vcyl(m, 0.4, 2.9, CFrame.new(pos + Vector3.new(0, 3.8, 0)), Color3.fromRGB(36, 90, 56), M.Metal)
+	lid.CanQuery = false
+	m.PrimaryPart = body
+	m:SetAttribute("ReadyAt", 0)
+	m.Parent = folders.TrashCans
+	cans[m] = { model = m, body = body, lid = lid, home = body.CFrame, lidHome = lid.CFrame, readyAt = 0 }
+end
+
+function WorldService.trash(player: Player, m: Model)
+	local c = cans[m]
+	local root = PS.getRoot(player)
+	if not c or not root then
+		return
+	end
+	local t = workspace:GetServerTimeNow()
+	if t < c.readyAt or (root.Position - c.body.Position).Magnitude > Config.InteractRange + 4 then
+		return
+	end
+	c.readyAt = t + Config.TrashCooldown
+	m:SetAttribute("ReadyAt", c.readyAt)
+	local base = c.home.Position - Vector3.new(0, 1.8, 0)
+	local away = Vector3.new(root.Position.X - base.X, 0, root.Position.Z - base.Z)
+	local dir = if away.Magnitude > 0.1 then -away.Unit else Vector3.new(1, 0, 0)
+	local centre = base + Vector3.new(0, 1.3, 0) + dir * 1.8
+	c.body.CFrame = CFrame.lookAt(centre, centre + dir) * CFrame.Angles(0, math.pi / 2, 0)
+	c.lid.CFrame = CFrame.new(base + dir * 4.6 + Vector3.new(0, 0.3, 0))
+	Net.say("CRASH!", base + Vector3.new(0, 5, 0))
+	for i = 1, 5 do
+		local a = math.atan2(dir.Z, dir.X) + rng:NextNumber(-0.9, 0.9)
+		local r = rng:NextNumber(3, 7)
+		spawnFood(i <= 3 and "fries" or "crumb", base + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r))
+	end
+	task.delay(Config.TrashCooldown, function()
+		c.body.CFrame = c.home
+		c.lid.CFrame = c.lidHome
+	end)
+end
+
+function WorldService.isTrash(m: Instance): boolean
+	return m:IsA("Model") and cans[m] ~= nil
+end
+
+type Feeder = { model: Model, pos: Vector3, look: Vector3, t: number }
+local feeders: { Feeder } = {}
+
+local function addFeeder(pos: Vector3, look: Vector3)
+	addNPC(0, 0, "grandma", CFrame.lookAt(pos, pos + look))
+	table.insert(feeders, { model = npcs[#npcs].model, pos = pos, look = look, t = rng:NextNumber(2, 6) })
+end
+
+local function stepFeeders(dt: number)
+	for _, f in feeders do
+		f.t -= dt
+		if f.t <= 0 then
+			f.t = rng:NextNumber(6, 11)
+			if countFood("crumb", f.pos, 16) < 8 then
+				for _ = 1, 3 do
+					local side = Vector3.new(f.look.Z, 0, -f.look.X)
+					spawnFood("crumb", f.pos + f.look * rng:NextNumber(4, 10) + side * rng:NextNumber(-5, 5))
+				end
+				if rng:NextNumber() < 0.35 then
+					Net.say("Here, birdies!", f.pos + Vector3.new(0, 10, 0), Color3.fromRGB(255, 240, 200))
+				end
+			end
+		end
+	end
+end
+
+local extraT = 0
+local function stepExtraFood(dt: number)
+	stepFeeders(dt)
+	extraT += dt
+	if extraT < 6 then
+		return
+	end
+	extraT = 0
+	-- rooftop pizza: rewards exploring high places
+	if countFood("pizza") < Config.MaxPizza then
+		local roof = randomRoof()
+		if roof then
+			spawnFood("pizza", roof)
+		end
+	end
+	-- the hot dog vendor drops a sausage now and then
+	if rng:NextNumber() < 0.25 and countFood("hotdog", Layout.CART, 14) < 2 then
+		spawnFood("hotdog", Layout.CART + Vector3.new(rng:NextNumber(-5, 5), 0, rng:NextNumber(-7, -4)))
+		Net.say("Oops!", Layout.CART + Vector3.new(0, 10, -4))
+	end
+end
+
 function WorldService.start(playerService: any, raidService: any)
 	PS = playerService
 	Raid = raidService
@@ -563,12 +718,22 @@ function WorldService.start(playerService: any, raidService: any)
 	folder("Traffic")
 	folder("Cats")
 	folder("Effects")
+	folder("TrashCans")
 	dropParams.FilterDescendantsInstances = { folders.Effects, folders.Food }
 	groundParams.FilterDescendantsInstances = { folders.Effects, folders.Food, folders.NPCs, folders.Cats, folders.Traffic }
 
-	for _ = 1, 50 do
+	for _ = 1, 60 do
 		spawnFood("crumb", randomCrumbPos())
 	end
+	roofParams.FilterDescendantsInstances = { folders.Effects, folders.Food, folders.NPCs, folders.Cats, folders.Traffic, folders.TrashCans }
+	for _, bx in { -160, 0, 160 } do
+		for _, bz in { -160, 0, 160 } do
+			addCan(Vector3.new(bx + 40, Layout.CURB, bz - 59))
+			addCan(Vector3.new(bx - 40, Layout.CURB, bz + 59))
+		end
+	end
+	addFeeder(Vector3.new(19, Layout.CURB + 0.4, -15), Vector3.new(0, 0, -1))
+	addFeeder(Vector3.new(-19, Layout.CURB + 0.4, 15), Vector3.new(0, 0, 1))
 	for _, bx in Layout.BL do
 		for _, bz in Layout.BL do
 			local near = math.sqrt(bx * bx + bz * bz) < 260
@@ -606,13 +771,16 @@ function WorldService.start(playerService: any, raidService: any)
 		if not root or not core then
 			return
 		end
-		local range = 8
-		if (root.Position - core.Position).Magnitude > range then
+		-- generous range: the server sees the pigeon a little behind where the client is
+		if (root.Position - core.Position).Magnitude > 16 then
 			return
 		end
-		local kind = m:GetAttribute("Kind") or "crumb"
+		local kind = m:GetAttribute("Kind")
+		if typeof(kind) ~= "string" then
+			kind = "crumb"
+		end
 		m:Destroy()
-		local v = Config.Pickups[kind] or 5
+		local v = foodValue(player, kind :: string)
 		PS.addCoins(player, v)
 		PS.say(player, "+" .. v, Color3.fromRGB(255, 220, 90))
 		if kind == "crumb" then
@@ -625,6 +793,7 @@ function WorldService.start(playerService: any, raidService: any)
 
 	RunService.Heartbeat:Connect(function(dt)
 		stepDrops(dt)
+		stepExtraFood(dt)
 		acc += dt
 		if acc >= 1 / 30 then
 			step(acc)

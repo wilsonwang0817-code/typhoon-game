@@ -192,6 +192,8 @@ function HUD.start(Flight, Interact)
 	bStore.LayoutOrder = 2
 	local bLock = button(menu, Config.T("btnLock"), Color3.fromRGB(150, 205, 255), 150)
 	bLock.LayoutOrder = 3
+	local bGift = button(menu, Config.T("btnGift"), Color3.fromRGB(255, 170, 200), 150)
+	bGift.LayoutOrder = 4
 
 	-- objective arrow (home when carrying, cage during a raid)
 	local arrow = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(80, 70), Visible = false }, gui)
@@ -350,6 +352,10 @@ function HUD.start(Flight, Interact)
 
 	bUp.Activated:Connect(openUpgrades)
 	bStore.Activated:Connect(openStore)
+	bGift.Activated:Connect(function()
+		local remote = Remotes:WaitForChild("Gift") :: RemoteEvent
+		remote:FireServer()
+	end)
 	bLock.Activated:Connect(function()
 		local remote = Remotes:WaitForChild("Lock") :: RemoteEvent
 		remote:FireServer()
@@ -431,6 +437,17 @@ function HUD.start(Flight, Interact)
 			bLock.Text = Config.T("btnLockCd", math.ceil(lockReady - t))
 		else
 			bLock.Text = Config.T("btnLock")
+		end
+
+		-- free gift timer
+		local giftAt = num("GiftAt")
+		if giftAt > 0 and giftAt > t then
+			local g = math.ceil(giftAt - t)
+			bGift.Text = Config.T("btnGiftWait", string.format("%d:%02d", g // 60, g % 60))
+			bGift.BackgroundColor3 = Color3.fromRGB(235, 225, 232)
+		else
+			bGift.Text = Config.T("btnGift")
+			bGift.BackgroundColor3 = if math.floor(os.clock() * 2) % 2 == 0 then Color3.fromRGB(255, 170, 200) else TAXI
 		end
 
 		-- raid banner

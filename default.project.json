@@ -40,6 +40,9 @@
         },
         "Teleport": {
           "$className": "RemoteEvent"
+        },
+        "Gift": {
+          "$className": "RemoteEvent"
         }
       }
     },

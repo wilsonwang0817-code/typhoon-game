@@ -116,12 +116,18 @@ local function setup(m: Model): Anim?
 	return a
 end
 
--- Per-segment (yaw, roll) for the LEFT wing; the right wing mirrors it.
--- Roll < 0 lifts the left wing tip, yaw > 0 sweeps it backwards.
+-- Per-segment pose for the LEFT wing; the right wing mirrors it.
+-- yaw > 0 sweeps the segment backwards, roll < 0 lifts the tip, twist turns the feather plane,
+-- off moves the shoulder (used to tuck folded wings against the body).
+-- The folded pose was checked with a top / side / back render so the wings hug the flanks.
+local ZERO = Vector3.zero
+local FOLD_OFF = Vector3.new(-0.05, 0.15, -0.1)
 local function pose(a: Anim, mode: string, flapping: boolean, diving: boolean, bank: number, dt: number)
-	local armY, armR, handY, handR, primY, primR
+	local armY, armR, armT, handY, handR, primY, primR = 0, 0, 0, 0, 0, 0, 0
+	local off = ZERO
 	if mode == "ground" then
-		armY, armR, handY, handR, primY, primR = 1.45, 0.12, 0.1, 0, 0.05, 0
+		armY, armR, armT, handY, handR, primY, primR = 1.5, 0, -1.15, -2.95, 0, 2.85, 0
+		off = FOLD_OFF
 	elseif diving then
 		armY, armR, handY, handR, primY, primR = 0.85, 0.05, 0.55, 0, 0.35, 0.05
 	elseif flapping then
@@ -137,25 +143,28 @@ local function pose(a: Anim, mode: string, flapping: boolean, diving: boolean, b
 		primY = 0.25 * fold
 		primR = -0.55 * math.sin(a.phase - 1.3)
 	else
-		-- glide: slight dihedral, tips curl, gentle breathing + react to banking
+		-- glide: slight dihedral, tips curl, gentle breathing; the inner wing lifts when banking
 		a.phase += dt * 3
 		local b = math.sin(a.phase) * 0.04
 		armY, armR, handY, handR, primY, primR = 0.05, -0.1 + b, 0.02, -0.04, 0.0, 0.12 + b
-		armR -= bank * 0.15
 	end
-	local k = math.min(1, dt * 16)
-	local function apply(name: string, yaw: number, roll: number)
+	local k = math.min(1, dt * 14)
+	local function apply(name: string, yaw: number, roll: number, twist: number, o: Vector3)
 		local j = a.joints[name]
 		if j then
-			j.w.C0 = j.w.C0:Lerp(j.base * CFrame.Angles(0, yaw, roll), k)
+			local target = j.base * CFrame.new(o) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, roll) * CFrame.Angles(twist, 0, 0)
+			j.w.C0 = j.w.C0:Lerp(target, k)
 		end
 	end
-	apply("WingL", armY, armR)
-	apply("HandL", handY, handR)
-	apply("PrimL", primY, primR)
-	apply("WingR", -armY, -armR + (mode == "air" and not flapping and not diving and bank * 0.3 or 0))
-	apply("HandR", -handY, -handR)
-	apply("PrimR", -primY, -primR)
+	local glide = mode == "air" and not flapping and not diving
+	local bankL = glide and -bank * 0.15 or 0
+	local bankR = glide and bank * 0.15 or 0
+	apply("WingL", armY, armR + bankL, armT, off)
+	apply("HandL", handY, handR, 0, ZERO)
+	apply("PrimL", primY, primR, 0, ZERO)
+	apply("WingR", -armY, -armR + bankR, armT, Vector3.new(-off.X, off.Y, off.Z))
+	apply("HandR", -handY, -handR, 0, ZERO)
+	apply("PrimR", -primY, -primR, 0, ZERO)
 end
 
 ------------------------------------------------------------------ name tags

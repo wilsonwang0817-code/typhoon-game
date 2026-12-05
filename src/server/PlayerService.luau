@@ -304,6 +304,11 @@ local function onSteal(player: Player, m: Model)
 		Net.toast(player, "tLocked")
 		return
 	end
+	local ownerInc = attrN(cp.owner, "Income", 0)
+	if ownerInc < Config.ProtectIncome or ownerInc * Config.ProtectRatio < attrN(player, "Income", 0) then
+		Net.toast(player, "tProtected")
+		return
+	end
 	if not PlayerService.canCarry(player) then
 		Net.toast(player, "tCarryFull")
 		return
@@ -378,6 +383,8 @@ local function onInteract(player: Player, target: any)
 		end
 	elseif deps.Wild and deps.Wild.isWild(m) then
 		deps.Wild.recruit(player, m)
+	elseif deps.World and deps.World.isTrash(m) then
+		deps.World.trash(player, m)
 	end
 end
 
@@ -486,7 +493,7 @@ local function saveData(player: Player)
 	if not store then
 		return
 	end
-	local data = { coins = attrN(player, "Coins", 0), up = {}, birds = {} }
+	local data = { coins = attrN(player, "Coins", 0), up = {}, birds = {}, lastDay = player:GetAttribute("LastDay"), streak = attrN(player, "Streak", 0) }
 	for _, u in Config.Upgrades do
 		data.up[u.key] = attrN(player, "Up_" .. u.key, 0)
 	end
@@ -525,6 +532,27 @@ local function onPlayerAdded(player: Player)
 	end
 	player:SetAttribute("CarryCount", 0)
 	player:SetAttribute("Income", 0)
+	player:SetAttribute("GiftAt", now() + Config.GiftEvery)
+	-- daily login streak (UTC days)
+	local today = math.floor(os.time() / 86400)
+	local yesterday = today - 1
+	local streak = tonumber(data.streak) or 0
+	local daily = 0
+	local last = tonumber(data.lastDay)
+	if last ~= today then
+		streak = if last == yesterday then streak + 1 else 1
+		daily = Config.DailyBase * math.min(streak, 7)
+		player:SetAttribute("Coins", attrN(player, "Coins", 0) + daily)
+	end
+	player:SetAttribute("LastDay", today)
+	player:SetAttribute("Streak", streak)
+	if daily > 0 then
+		task.delay(4, function()
+			if player.Parent then
+				Net.toast(player, "tDaily", streak, Config.Short(daily))
+			end
+		end)
+	end
 	local ls = Instance.new("Folder")
 	ls.Name = "leaderstats"
 	local cv = Instance.new("NumberValue")
@@ -618,7 +646,7 @@ local function tickIncome()
 				inc += Config.Income(rec)
 			end
 			if owner:GetAttribute("VIP") then
-				inc *= 2
+				inc = math.floor(inc * Config.VIPMult)
 			end
 			owner:SetAttribute("Income", inc)
 			local root = PlayerService.getRoot(owner)
@@ -694,6 +722,17 @@ function PlayerService.start(services: any)
 	interact.OnServerEvent:Connect(onInteract)
 	upgrade.OnServerEvent:Connect(onUpgrade)
 	lock.OnServerEvent:Connect(onLock)
+	local gift = R:WaitForChild("Gift") :: RemoteEvent
+	gift.OnServerEvent:Connect(function(player: Player)
+		if now() < attrN(player, "GiftAt", math.huge) then
+			return
+		end
+		player:SetAttribute("GiftAt", now() + Config.GiftEvery)
+		local v = math.max(Config.GiftMin, math.floor(attrN(player, "Income", 0) * Config.GiftSecs))
+		PlayerService.addCoins(player, v)
+		Net.toast(player, "tGift", Config.Short(v))
+		PlayerService.say(player, "+" .. Config.Short(v), Color3.fromRGB(255, 220, 90))
+	end)
 	local cooAt: { [Player]: number } = {}
 	coo.OnServerEvent:Connect(function(player)
 		if (cooAt[player] or 0) < os.clock() then
