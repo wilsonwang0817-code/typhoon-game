@@ -1,0 +1,433 @@
+-- Local pigeon controller: walking, take-off, gliding, flapping, diving, collisions and the follow camera.
+-- The client owns the pigeon's physics; it drives the Root through rigid AlignPosition / AlignOrientation.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Layout = require(Shared:WaitForChild("Layout"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local F = Config.Flight
+local GROUND_H = 1.6 -- root height above the ground when standing
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local Flight = {}
+
+local st = {
+	pos = Vector3.zero,
+	yaw = 0,
+	speed = 0,
+	vy = 0,
+	mode = "ground",
+	stun = 0,
+	bonkCD = 0,
+	flapT = 0,
+	flapA = 0,
+	sta = 100,
+	bank = 0,
+	pitch = 0,
+	dive = false,
+	ready = false,
+}
+Flight.state = st
+Flight.touchMove = Vector2.zero
+Flight.say = nil :: ((string, Vector3, Color3?) -> ())?
+Flight.puff = nil :: ((Vector3, number) -> ())?
+Flight.toast = nil :: ((string) -> ())?
+
+local root: BasePart? = nil
+local drivePos: AlignPosition? = nil
+local driveRot: AlignOrientation? = nil
+local castParams = RaycastParams.new()
+castParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local camPos = Vector3.new(0, 20, 40)
+local look = Vector3.zero
+local gamepad = Vector2.zero
+local flapPressed, flapHeld, diveHeld = false, false, false
+
+local function perk(k: string): number
+	return player:GetAttribute("Perk_" .. k) or 0
+end
+
+local function fwd(): Vector3
+	return Vector3.new(-math.sin(st.yaw), 0, -math.cos(st.yaw))
+end
+
+local function say(text: string, color: Color3?)
+	if Flight.say then
+		Flight.say(text, st.pos + Vector3.new(0, 3.5, 0), color)
+	end
+end
+
+local function puff(n: number)
+	if Flight.puff then
+		Flight.puff(st.pos, n)
+	end
+end
+
+local function bonk()
+	st.stun = 0.45
+	st.speed = math.min(st.speed, 14)
+	st.vy = math.max(st.vy, 5)
+	say("BONK!")
+	puff(8)
+end
+
+local function land(vy: number)
+	st.mode = "ground"
+	if vy < -40 then
+		say("SPLAT!")
+		st.stun = 1
+		puff(10)
+	end
+	st.vy = 0
+	st.speed = 0
+end
+
+local function airMove(move: Vector3)
+	if move.Magnitude < 1e-4 then
+		return
+	end
+	local hit = workspace:Spherecast(st.pos, F.Radius, move, castParams)
+	if not hit then
+		st.pos += move
+		return
+	end
+	local centre = st.pos + move.Unit * hit.Distance
+	if hit.Normal.Y > 0.55 then
+		st.pos = centre + hit.Normal * 0.05
+		land(st.vy)
+		return
+	end
+	local n = Vector3.new(hit.Normal.X, 0, hit.Normal.Z)
+	if n.Magnitude < 1e-3 then
+		n = -fwd()
+	end
+	n = n.Unit
+	st.pos = centre + n * 0.3
+	if hit.Normal.Y < -0.5 then
+		st.vy = math.min(st.vy, -2)
+	end
+	local f = fwd()
+	local d = f:Dot(n)
+	if d < 0 then
+		local r = f - 2 * d * n
+		st.yaw = math.atan2(-r.X, -r.Z)
+	end
+	if st.bonkCD <= 0 then
+		bonk()
+		st.bonkCD = 0.5
+	end
+end
+
+local function groundMove(move: Vector3)
+	local up = Vector3.new(0, 0.6, 0)
+	if move.Magnitude > 1e-4 then
+		local hit = workspace:Spherecast(st.pos + up, F.Radius, move, castParams)
+		if hit then
+			local n = Vector3.new(hit.Normal.X, 0, hit.Normal.Z)
+			if n.Magnitude > 1e-3 then
+				n = n.Unit
+				move -= n * move:Dot(n)
+			end
+			if move.Magnitude > 1e-4 then
+				local hit2 = workspace:Spherecast(st.pos + up, F.Radius, move, castParams)
+				if hit2 then
+					move = move.Unit * math.max(0, hit2.Distance - 0.05)
+				end
+			end
+		end
+		st.pos += move
+	end
+	local ray = workspace:Raycast(st.pos + Vector3.new(0, 1.5, 0), Vector3.new(0, -(GROUND_H + 3.5), 0), castParams)
+	if ray then
+		st.pos = Vector3.new(st.pos.X, ray.Position.Y + GROUND_H, st.pos.Z)
+	else
+		st.mode = "air"
+		st.vy = 0
+		st.speed = math.max(st.speed, 14)
+	end
+end
+
+local function moveInput(): (number, number)
+	if UserInputService:GetFocusedTextBox() then
+		return 0, 0
+	end
+	local x, z = 0, 0
+	local K = Enum.KeyCode
+	if UserInputService:IsKeyDown(K.W) or UserInputService:IsKeyDown(K.Up) then
+		z += 1
+	end
+	if UserInputService:IsKeyDown(K.S) or UserInputService:IsKeyDown(K.Down) then
+		z -= 1
+	end
+	if UserInputService:IsKeyDown(K.A) or UserInputService:IsKeyDown(K.Left) then
+		x -= 1
+	end
+	if UserInputService:IsKeyDown(K.D) or UserInputService:IsKeyDown(K.Right) then
+		x += 1
+	end
+	x += gamepad.X + Flight.touchMove.X
+	z += gamepad.Y + Flight.touchMove.Y
+	return math.clamp(x, -1, 1), math.clamp(z, -1, 1)
+end
+
+local function poop()
+	if not root then
+		return
+	end
+	if (player:GetAttribute("Ammo") or 0) <= 0 then
+		if Flight.toast then
+			Flight.toast("tNoAmmo")
+		end
+		return
+	end
+	local v = fwd() * (st.mode == "air" and st.speed * 0.8 or 0) + Vector3.new(0, math.min(st.vy, 0) - 4, 0)
+	local poopRemote = Remotes:WaitForChild("Poop") :: RemoteEvent
+	poopRemote:FireServer(v)
+end
+
+local function step(dt: number)
+	if not root or not root.Parent or not drivePos or not driveRot then
+		return
+	end
+	dt = math.min(dt, 0.05)
+	st.stun = math.max(0, st.stun - dt)
+	st.bonkCD = math.max(0, st.bonkCD - dt)
+	st.flapT = math.max(0, st.flapT - dt)
+	st.flapA = math.max(0, st.flapA - dt * 2.2)
+	local tx, tz = moveInput()
+	local turn = -tx
+	local ctrl = st.stun > 0 and 0.35 or 1
+	local cost = F.FlapCost * (perk("wing") > 0 and 0.65 or 1)
+	local wantFlap = (flapPressed or (flapHeld and st.flapT <= 0)) and st.stun <= 0
+	flapPressed = false
+	st.dive = diveHeld and st.stun <= 0 and st.mode == "air"
+
+	if st.mode == "ground" then
+		st.yaw += turn * F.TurnGround * dt * ctrl
+		st.speed = (tz > 0 and F.WalkSpeed * tz or tz * F.WalkSpeed * 0.5) * ctrl
+		groundMove(fwd() * st.speed * dt)
+		st.sta = math.min(100, st.sta + F.StaminaGround * dt)
+		st.bank *= 0.8
+		st.pitch *= 0.8
+		if wantFlap and st.mode == "ground" then
+			st.mode = "air"
+			st.vy = F.TakeoffVY
+			st.speed = math.max(st.speed, F.TakeoffSpeed)
+			st.sta -= cost * 0.5
+			st.flapT = 0.3
+			st.flapA = 1
+			puff(3)
+		end
+	else
+		st.yaw += turn * F.TurnAir * dt * ctrl
+		st.bank += (turn * 0.65 - st.bank) * math.min(1, dt * 5)
+		local pull = tz < 0 and st.speed > 32 and not st.dive
+		if tz > 0 then
+			st.speed += 24 * tz * dt
+		elseif tz < 0 then
+			st.speed += (pull and 16 or 28) * tz * dt
+			if pull then
+				st.vy += -tz * F.PullUp * dt
+			end
+		end
+		st.speed += (F.BaseSpeed - st.speed) * 0.15 * dt
+		if wantFlap then
+			if st.sta >= cost then
+				st.sta -= cost
+				st.vy = math.max(st.vy, 0) + F.FlapVY
+				st.speed += F.FlapBoost
+			else
+				st.vy = math.max(st.vy, 0) + 4
+				if Flight.toast then
+					Flight.toast("tTired")
+				end
+			end
+			st.flapT = 0.28
+			st.flapA = 1
+		end
+		st.vy -= F.Gravity * dt
+		if st.dive then
+			st.vy += (F.DiveVY - st.vy) * math.min(1, dt * 3)
+			st.speed = math.min(st.speed + 24 * dt, F.DiveMax * (perk("dive") > 0 and 1.2 or 1))
+		else
+			if st.vy < F.GlideSink and not pull then
+				st.vy += (F.GlideSink - st.vy) * math.min(1, dt * 6)
+			end
+			st.speed = math.clamp(st.speed, F.MinSpeed, pull and F.DiveMax or F.MaxSpeed)
+		end
+		st.sta = math.min(100, st.sta + F.StaminaAir * dt)
+		airMove(fwd() * st.speed * dt + Vector3.new(0, st.vy * dt, 0))
+		if st.pos.Y > F.Ceiling then
+			st.pos = Vector3.new(st.pos.X, F.Ceiling, st.pos.Z)
+			st.vy = math.min(st.vy, 0)
+		end
+		st.pitch = math.atan2(st.vy, math.max(8, st.speed)) * 0.8
+	end
+
+	local lim = Layout.EDGE + 30
+	st.pos = Vector3.new(math.clamp(st.pos.X, -lim, lim), math.max(st.pos.Y, -10), math.clamp(st.pos.Z, -lim, lim))
+
+	local wobble = st.stun > 0 and math.sin(os.clock() * 30) * 0.3 or 0
+	local cf = CFrame.new(st.pos) * CFrame.Angles(0, st.yaw, 0) * CFrame.Angles(st.pitch, 0, 0) * CFrame.Angles(0, 0, st.bank + wobble)
+	drivePos.Position = st.pos
+	driveRot.CFrame = cf.Rotation
+
+	-- follow camera
+	camera.CameraType = Enum.CameraType.Scriptable
+	local f = fwd()
+	local air = st.mode == "air"
+	local dist = air and (24 + st.speed * 0.12) or 17
+	local want = st.pos - f * dist + Vector3.new(0, air and 7 or 6.5, 0)
+	local dir = want - st.pos
+	local hit = workspace:Spherecast(st.pos, 1, dir, castParams)
+	if hit then
+		want = st.pos + dir.Unit * math.max(2, hit.Distance - 0.5)
+	end
+	camPos = camPos:Lerp(want, math.min(1, dt * (air and 5 or 7)))
+	look = look:Lerp(st.pos + f * 10 + Vector3.new(0, 2, 0), math.min(1, dt * 8))
+	camera.CFrame = CFrame.lookAt(camPos, look)
+	local fov = air and (70 + math.max(0, st.speed - F.BaseSpeed) * 0.35) or 66
+	camera.FieldOfView += (fov - camera.FieldOfView) * math.min(1, dt * 3)
+end
+
+local function setup(ch: Model)
+	root = nil
+	local r = ch:WaitForChild("Root", 10)
+	if not r or not r:IsA("BasePart") then
+		return
+	end
+	local ap = r:WaitForChild("DrivePos", 10)
+	local ao = r:WaitForChild("DriveRot", 10)
+	if not ap or not ao then
+		return
+	end
+	drivePos = ap :: AlignPosition
+	driveRot = ao :: AlignOrientation
+	root = r
+	st.pos = r.Position
+	st.yaw = 0
+	st.mode = "ground"
+	st.vy = 0
+	st.speed = 0
+	st.ready = true
+	camPos = st.pos + Vector3.new(0, 8, 18)
+	look = st.pos
+end
+
+local function bindActions()
+	local B = Enum.UserInputState.Begin
+	local function isUp(s)
+		return s == Enum.UserInputState.End or s == Enum.UserInputState.Cancel
+	end
+	ContextActionService:BindActionAtPriority("PB_Flap", function(_, s)
+		if s == B then
+			flapPressed = true
+			flapHeld = true
+		elseif isUp(s) then
+			flapHeld = false
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, 3000, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+	ContextActionService:BindActionAtPriority("PB_Dive", function(_, s)
+		if s == B then
+			diveHeld = true
+		elseif isUp(s) then
+			diveHeld = false
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, 3000, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL2)
+	ContextActionService:BindActionAtPriority("PB_Poop", function(_, s)
+		if s == B then
+			poop()
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, 3000, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
+	ContextActionService:BindActionAtPriority("PB_Coo", function(_, s)
+		if s == B then
+			local cooRemote = Remotes:WaitForChild("Coo") :: RemoteEvent
+			cooRemote:FireServer()
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, 3000, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
+	ContextActionService:SetTitle("PB_Flap", Config.T("btnFlap"))
+	ContextActionService:SetTitle("PB_Dive", Config.T("btnDive"))
+	ContextActionService:SetTitle("PB_Poop", Config.T("btnPoop"))
+	ContextActionService:SetTitle("PB_Coo", Config.T("btnCoo"))
+	ContextActionService:SetPosition("PB_Flap", UDim2.new(1, -120, 1, -130))
+	ContextActionService:SetPosition("PB_Dive", UDim2.new(1, -210, 1, -80))
+	ContextActionService:SetPosition("PB_Poop", UDim2.new(1, -220, 1, -175))
+	ContextActionService:SetPosition("PB_Coo", UDim2.new(1, -120, 1, -225))
+end
+
+function Flight.start()
+	bindActions()
+	UserInputService.InputChanged:Connect(function(input)
+		if input.KeyCode == Enum.KeyCode.Thumbstick1 then
+			local v = Vector2.new(input.Position.X, input.Position.Y)
+			gamepad = v.Magnitude > 0.15 and v or Vector2.zero
+		end
+	end)
+	player.CharacterAdded:Connect(function(ch)
+		task.spawn(setup, ch)
+	end)
+	if player.Character then
+		task.spawn(setup, player.Character)
+	end
+	-- eat whatever we walk over
+	local eatRemote = Remotes:WaitForChild("Eat") :: RemoteEvent
+	local hitRemote = Remotes:WaitForChild("Hit") :: RemoteEvent
+	local tpRemote = Remotes:WaitForChild("Teleport") :: RemoteEvent
+	task.spawn(function()
+		local pending: { [Instance]: boolean } = {}
+		while true do
+			task.wait(0.15)
+			local food = workspace:FindFirstChild("Food")
+			if root and food and st.mode == "ground" then
+				local range = perk("thief") > 0 and 10 or 6
+				for _, m in food:GetChildren() do
+					if m:IsA("Model") and m.PrimaryPart and not pending[m] and (m.PrimaryPart.Position - st.pos).Magnitude < range then
+						pending[m] = true
+						eatRemote:FireServer(m)
+					end
+				end
+			end
+			for m in pending do
+				if not m.Parent then
+					pending[m] = nil
+				end
+			end
+		end
+	end)
+	hitRemote.OnClientEvent:Connect(function(kind: string, dir: Vector3?)
+		if kind == "splat" then
+			st.stun = math.max(st.stun, 0.5)
+			return
+		end
+		st.mode = "air"
+		st.vy = kind == "car" and 26 or 22
+		st.speed = 16
+		st.stun = kind == "car" and 0.8 or 0.6
+		if dir then
+			st.pos += dir * 3
+		end
+		puff(12)
+	end)
+	tpRemote.OnClientEvent:Connect(function(pos: Vector3)
+		st.pos = pos
+		st.mode = "ground"
+		st.vy = 0
+		st.speed = 0
+		camPos = pos + Vector3.new(0, 8, 18)
+	end)
+	RunService:BindToRenderStep("PB_Flight", Enum.RenderPriority.Camera.Value + 1, step)
+end
+
+return Flight
