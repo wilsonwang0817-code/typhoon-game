@@ -1,7 +1,5 @@
--- Owns every player's pigeon: spawning, stats (as attributes the client reads),
--- missions, XP / evolution perks, followers and saving.
+-- Owns every player's pigeon character, rooftop coop, coins, upgrades, carrying / stealing and saving.
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,28 +11,47 @@ local Net = require(script.Parent:WaitForChild("Net"))
 
 local PlayerService = {}
 
+export type Rec = { b: string, m: string }
+type Origin = { userId: number, plot: number, slot: number }
+type Carried = { rec: Rec, model: Model, origin: Origin? }
+type Coop = {
+	owner: Player?,
+	slots: { [number]: Rec },
+	models: { [number]: Model },
+	bank: number,
+	lockedUntil: number,
+	lockReady: number,
+	model: Model?,
+}
+type State = { carry: { Carried }, invUntil: number, sellConfirm: { [Model]: number }, fullToast: number }
+
 local store: DataStore? = nil
 do
 	local ok, res = pcall(function()
-		return DataStoreService:GetDataStore("PigeonBreakout_v1")
+		return DataStoreService:GetDataStore("PigeonEmpire_v1")
 	end)
 	if ok then
 		store = res
 	else
-		warn("[PigeonBreakout] DataStore unavailable (enable Studio API access to test saving):", res)
+		warn("[PigeonEmpire] DataStore unavailable (enable Studio API access to test saving):", res)
 	end
 end
 
-type State = {
-	invUntil: number,
-	pooAt: number,
-	cooAt: number,
-	followers: { Model },
-	suitHits: { [any]: boolean },
-}
 local state: { [Player]: State } = {}
+local coops: { [number]: Coop } = {}
+local deps: any = {} -- WildService, RaidService, Shop (injected)
+local birdFolder: Folder
+local carriedFolder: Folder
 
-local SAVED = { "Level", "XP", "Mission", "Crumbs", "Hotdogs", "Suits", "Roof", "Cage", "Chapter1" }
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function attrN(player: Player, key: string, default: number): number
+	local v = player:GetAttribute(key)
+	return if typeof(v) == "number" then v else default
+end
+PlayerService.attrN = attrN
 
 function PlayerService.getRoot(player: Player): BasePart?
 	local ch = player.Character
@@ -44,27 +61,385 @@ function PlayerService.getRoot(player: Player): BasePart?
 	return nil
 end
 
-local function attrN(player: Player, key: string, default: number): number
-	local v = player:GetAttribute(key)
-	return if typeof(v) == "number" then v else default
-end
-PlayerService.attrN = attrN
-
-local function perk(player: Player, k: string): number
-	return attrN(player, "Perk_" .. k, 0)
-end
-PlayerService.perk = perk
-
-local function maxAmmo(player: Player): number
-	return Config.BaseAmmo + perk(player, "big") * 2
+function PlayerService.plotOf(player: Player): number?
+	local p = player:GetAttribute("Plot")
+	return if typeof(p) == "number" then p else nil
 end
 
+function PlayerService.coop(plot: number): Coop?
+	return coops[plot]
+end
+
+local function slotCount(player: Player): number
+	return math.min(Config.MaxSlots, Config.BaseSlots + attrN(player, "Up_slots", 0))
+end
+PlayerService.slotCount = slotCount
+
+local function carryCap(player: Player): number
+	return Config.BaseCarry + attrN(player, "Up_carry", 0) + (player:GetAttribute("Bag") and 1 or 0)
+end
+PlayerService.carryCap = carryCap
+
+function PlayerService.addCoins(player: Player, n: number)
+	local c = attrN(player, "Coins", 0) + n
+	player:SetAttribute("Coins", c)
+	local ls = player:FindFirstChild("leaderstats")
+	local v = ls and ls:FindFirstChild("Coins")
+	if v and v:IsA("NumberValue") then
+		v.Value = math.floor(c)
+	end
+end
+
+function PlayerService.say(player: Player, text: string, color: Color3?)
+	local root = PlayerService.getRoot(player)
+	if root then
+		Net.say(text, root.Position + Vector3.new(0, 3.5, 0), color)
+	end
+end
+
+local function inZone(plot: number, pos: Vector3): boolean
+	local c = Layout.PLOTS[plot]
+	return math.abs(pos.X - c.X) < Layout.PLOT_ZONE and math.abs(pos.Z - c.Z) < Layout.PLOT_ZONE and pos.Y > Layout.PLOT_TOP - 3 and pos.Y < Layout.PLOT_TOP + 40
+end
+PlayerService.inZone = inZone
+
+------------------------------------------------------------------ coop visuals
+local function refreshSign(plot: number)
+	local cp = coops[plot]
+	if not cp or not cp.model then
+		return
+	end
+	local sign = cp.model:FindFirstChild("Sign")
+	if not sign then
+		return
+	end
+	local text = "FREE COOP"
+	if cp.owner then
+		text = cp.owner.DisplayName .. "\n$" .. Config.Short(cp.bank)
+	end
+	for _, g in sign:GetChildren() do
+		local t = g:FindFirstChildOfClass("TextLabel")
+		if t then
+			t.Text = text
+		end
+	end
+	local owner = cp.owner
+	local n = owner and slotCount(owner) or Config.BaseSlots
+	for i = 1, Config.MaxSlots do
+		local hay = cp.model:FindFirstChild("Hay" .. i)
+		if hay and hay:IsA("BasePart") then
+			hay.Transparency = i <= n and 0 or 1
+		end
+	end
+end
+
+local function placeBird(plot: number, slot: number, rec: Rec)
+	local cp = coops[plot]
+	if not cp then
+		return
+	end
+	cp.slots[slot] = rec
+	local m = PigeonModel.build({ breed = rec.b, mutation = rec.m })
+	m.Name = "CoopBird"
+	m:SetAttribute("Plot", plot)
+	m:SetAttribute("Slot", slot)
+	m:SetAttribute("Owner", cp.owner and cp.owner.UserId or 0)
+	if m.PrimaryPart then
+		m.PrimaryPart.Anchored = true
+	end
+	m:PivotTo(CFrame.new(Layout.slotPos(plot, slot)) * CFrame.Angles(0, math.pi, 0))
+	PigeonModel.tag(m, rec, "i:" .. Config.Income(rec))
+	m.Parent = birdFolder
+	cp.models[slot] = m
+end
+
+local function removeBird(plot: number, slot: number): Rec?
+	local cp = coops[plot]
+	if not cp then
+		return nil
+	end
+	local rec = cp.slots[slot]
+	cp.slots[slot] = nil
+	local m = cp.models[slot]
+	if m then
+		m:Destroy()
+	end
+	cp.models[slot] = nil
+	return rec
+end
+PlayerService.removeBird = removeBird
+
+local function freeSlot(plot: number): number?
+	local cp = coops[plot]
+	if not cp or not cp.owner then
+		return nil
+	end
+	for i = 1, slotCount(cp.owner) do
+		if not cp.slots[i] then
+			return i
+		end
+	end
+	return nil
+end
+
+function PlayerService.giveToPlayer(userId: number, rec: Rec): boolean
+	for plot, cp in coops do
+		if cp.owner and cp.owner.UserId == userId then
+			local slot = freeSlot(plot)
+			if slot then
+				placeBird(plot, slot, rec)
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Random bird taken out of a coop (used by raids). Returns record + owner.
+function PlayerService.takeRandom(plot: number): (Rec?, Player?)
+	local cp = coops[plot]
+	if not cp or not cp.owner then
+		return nil, nil
+	end
+	local filled = {}
+	for i in cp.slots do
+		table.insert(filled, i)
+	end
+	if #filled == 0 then
+		return nil, nil
+	end
+	local slot = filled[math.random(1, #filled)]
+	return removeBird(plot, slot), cp.owner
+end
+
+------------------------------------------------------------------ carrying
+local function updateCarryAttr(player: Player)
+	local s = state[player]
+	player:SetAttribute("CarryCount", s and #s.carry or 0)
+end
+
+function PlayerService.canCarry(player: Player): boolean
+	local s = state[player]
+	return s ~= nil and #s.carry < carryCap(player)
+end
+
+function PlayerService.pickUp(player: Player, rec: Rec, origin: Origin?)
+	local s = state[player]
+	local root = PlayerService.getRoot(player)
+	if not s or not root then
+		return
+	end
+	local m = PigeonModel.build({ breed = rec.b, mutation = rec.m })
+	m.Name = "Carried"
+	local r = m.PrimaryPart :: BasePart
+	r.Massless = true
+	local i = #s.carry
+	local off = CFrame.new(0, -2.3, 0.2 + i * 1.6)
+	m:PivotTo(root.CFrame * off)
+	local w = Instance.new("Weld")
+	w.Part0 = root
+	w.Part1 = r
+	w.C0 = off
+	w.Parent = r
+	m.Parent = carriedFolder
+	table.insert(s.carry, { rec = rec, model = m, origin = origin })
+	updateCarryAttr(player)
+end
+
+-- Drop everything the player carries: stolen birds go home if possible, others become wild again.
+function PlayerService.dropCarried(player: Player)
+	local s = state[player]
+	if not s or #s.carry == 0 then
+		return
+	end
+	local root = PlayerService.getRoot(player)
+	local pos = root and root.Position or Layout.NEST
+	for _, c in s.carry do
+		c.model:Destroy()
+		local home = false
+		if c.origin then
+			local cp = coops[c.origin.plot]
+			if cp and cp.owner and cp.owner.UserId == c.origin.userId and not cp.slots[c.origin.slot] then
+				placeBird(c.origin.plot, c.origin.slot, c.rec)
+				home = true
+			end
+		end
+		if not home and deps.Wild then
+			deps.Wild.spawnAt(c.rec, pos)
+		end
+	end
+	table.clear(s.carry)
+	updateCarryAttr(player)
+	Net.toast(player, "tDropped")
+end
+
+function PlayerService.isInvulnerable(player: Player): boolean
+	local s = state[player]
+	return s == nil or os.clock() < s.invUntil
+end
+
+-- Car / cat / air-drop hit: knock the pigeon around and make it drop what it carries.
+function PlayerService.hit(player: Player, kind: string, dir: Vector3?)
+	local s = state[player]
+	if not s or os.clock() < s.invUntil then
+		return
+	end
+	s.invUntil = os.clock() + 1.5
+	Net.hit(player, kind, dir)
+	PlayerService.dropCarried(player)
+end
+
+------------------------------------------------------------------ interactions
+local function onSteal(player: Player, m: Model)
+	local plot = m:GetAttribute("Plot")
+	local slot = m:GetAttribute("Slot")
+	if typeof(plot) ~= "number" or typeof(slot) ~= "number" then
+		return
+	end
+	local cp = coops[plot]
+	if not cp or not cp.owner or cp.owner == player then
+		return
+	end
+	if now() < cp.lockedUntil then
+		Net.toast(player, "tLocked")
+		return
+	end
+	if not PlayerService.canCarry(player) then
+		Net.toast(player, "tCarryFull")
+		return
+	end
+	local owner = cp.owner
+	local rec = removeBird(plot, slot)
+	if not rec then
+		return
+	end
+	PlayerService.pickUp(player, rec, { userId = owner.UserId, plot = plot, slot = slot })
+	Net.toast(player, "tStole", rec)
+	Net.toast(owner, "tStolenFrom", player.DisplayName, rec)
+	PlayerService.say(player, "YOINK!", Color3.fromRGB(255, 107, 61))
+end
+
+local function sellValue(rec: Rec): number
+	return math.max(math.floor(Config.Price(rec) * 0.5), Config.Income(rec) * 20)
+end
+PlayerService.sellValue = sellValue
+
+local function onSell(player: Player, m: Model)
+	local s = state[player]
+	if not s then
+		return
+	end
+	local t = s.sellConfirm[m]
+	if not t or os.clock() - t > 2.5 then
+		s.sellConfirm[m] = os.clock()
+		Net.toast(player, "pSellConfirm")
+		return
+	end
+	s.sellConfirm[m] = nil
+	local plot = m:GetAttribute("Plot")
+	local slot = m:GetAttribute("Slot")
+	if typeof(plot) ~= "number" or typeof(slot) ~= "number" then
+		return
+	end
+	local rec = removeBird(plot, slot)
+	if rec then
+		local v = sellValue(rec)
+		PlayerService.addCoins(player, v)
+		Net.toast(player, "tSold", Config.Short(v))
+	end
+end
+
+local function onInteract(player: Player, target: any)
+	if typeof(target) ~= "Instance" then
+		return
+	end
+	local root = PlayerService.getRoot(player)
+	if not root then
+		return
+	end
+	if target.Name == "Padlock" and target:IsA("BasePart") then
+		if (target.Position - root.Position).Magnitude <= Config.InteractRange + 4 and deps.Raid then
+			deps.Raid.peck(player)
+		end
+		return
+	end
+	local m = if target:IsA("Model") then target else target:FindFirstAncestorOfClass("Model")
+	if not m or not m.PrimaryPart then
+		return
+	end
+	if (m.PrimaryPart.Position - root.Position).Magnitude > Config.InteractRange + 2 then
+		return
+	end
+	if m.Parent == birdFolder then
+		if m:GetAttribute("Owner") == player.UserId then
+			onSell(player, m)
+		else
+			onSteal(player, m)
+		end
+	elseif deps.Wild and deps.Wild.isWild(m) then
+		deps.Wild.recruit(player, m)
+	end
+end
+
+local function onUpgrade(player: Player, key: any)
+	if typeof(key) ~= "string" then
+		return
+	end
+	local info = nil
+	for _, u in Config.Upgrades do
+		if u.key == key then
+			info = u
+		end
+	end
+	if not info then
+		return
+	end
+	local lv = attrN(player, "Up_" .. key, 0)
+	if lv >= info.max then
+		return
+	end
+	local cost = Config.UpgradeCost(key, lv)
+	if attrN(player, "Coins", 0) < cost then
+		Net.toast(player, "tPoor")
+		return
+	end
+	PlayerService.addCoins(player, -cost)
+	player:SetAttribute("Up_" .. key, lv + 1)
+	Net.toast(player, "tUpgraded")
+	local plot = PlayerService.plotOf(player)
+	if plot then
+		refreshSign(plot)
+	end
+end
+
+local function onLock(player: Player)
+	local plot = PlayerService.plotOf(player)
+	local cp = plot and coops[plot]
+	if not cp or not cp.model then
+		return
+	end
+	local t = now()
+	if t < cp.lockReady then
+		return
+	end
+	cp.lockedUntil = t + Config.LockSeconds
+	cp.lockReady = t + Config.LockSeconds + Config.LockCooldown
+	cp.model:SetAttribute("LockedUntil", cp.lockedUntil)
+	player:SetAttribute("LockedUntil", cp.lockedUntil)
+	player:SetAttribute("LockReady", cp.lockReady)
+	local dome = cp.model:FindFirstChild("LockDome")
+	if dome and dome:IsA("BasePart") then
+		dome.Transparency = 0.55
+	end
+	Net.toast(player, "tLockOn")
+end
+
+------------------------------------------------------------------ spawning / data
 local function spawnPigeon(player: Player)
 	if player.Character then
 		player.Character:Destroy()
 	end
-	local tint = Color3.fromHSV(0.6, 0.06 + (player.UserId % 7) * 0.012, 0.58 + (player.UserId % 5) * 0.03)
-	local model = PigeonModel.build(tint)
+	local model = PigeonModel.build({ breed = "street" })
 	model.Name = player.Name
 	local root = model.PrimaryPart :: BasePart
 	local att = Instance.new("Attachment")
@@ -82,8 +457,9 @@ local function spawnPigeon(player: Player)
 	ao.Attachment0 = att
 	ao.RigidityEnabled = true
 	ao.Parent = root
-	local off = Vector3.new(math.random(-8, 8), 0, math.random(-6, 6))
-	local cf = CFrame.new(Layout.NEST + off)
+	local plot = PlayerService.plotOf(player)
+	local pos = if plot then Layout.plotSpawn(plot) else (Layout.NEST + Vector3.new(math.random(-8, 8), 0, math.random(-6, 6)))
+	local cf = CFrame.new(pos)
 	model:PivotTo(cf)
 	ap.Position = cf.Position
 	ao.CFrame = cf.Rotation
@@ -92,335 +468,263 @@ local function spawnPigeon(player: Player)
 	player.Character = model
 end
 
-function PlayerService.say(player: Player, text: string, color: Color3?)
-	local root = PlayerService.getRoot(player)
-	if root then
-		Net.say(text, root.Position + Vector3.new(0, 3.5, 0), color)
+local function loadData(player: Player): any
+	if not store then
+		return {}
 	end
-end
-
-local function faint(player: Player)
-	Net.toast(player, "tFaint")
-	player:SetAttribute("Feathers", Config.MaxFeathers)
-	player:SetAttribute("Hunger", math.max(attrN(player, "Hunger", 0), 60))
-	local s = state[player]
-	if s then
-		s.invUntil = os.clock() + 3
+	local ok, res = pcall(function()
+		return (store :: DataStore):GetAsync("u" .. player.UserId)
+	end)
+	if not ok then
+		warn("[PigeonEmpire] load failed:", res)
+		return {}
 	end
-	Net.teleport(player, Layout.NEST + Vector3.new(math.random(-6, 6), 0, math.random(-6, 6)))
-end
-
-function PlayerService.damage(player: Player): boolean
-	local s = state[player]
-	if not s or os.clock() < s.invUntil then
-		return false
-	end
-	s.invUntil = os.clock() + 2
-	local f = attrN(player, "Feathers", 3) - 1
-	player:SetAttribute("Feathers", f)
-	if f <= 0 then
-		faint(player)
-	end
-	return true
-end
-
-function PlayerService.isInvulnerable(player: Player): boolean
-	local s = state[player]
-	return s == nil or os.clock() < s.invUntil
-end
-
-local function offerPerks(player: Player)
-	local pool = {}
-	for _, p in Config.Perks do
-		if perk(player, p.k) < p.max then
-			table.insert(pool, p.k)
-		end
-	end
-	for i = #pool, 2, -1 do
-		local j = math.random(1, i)
-		pool[i], pool[j] = pool[j], pool[i]
-	end
-	local pick = {}
-	for i = 1, math.min(3, #pool) do
-		pick[i] = pool[i]
-	end
-	player:SetAttribute("PerkChoices", table.concat(pick, ","))
-end
-
-function PlayerService.addXP(player: Player, n: number)
-	local xp = attrN(player, "XP", 0) + n
-	local lv = attrN(player, "Level", 1)
-	while xp >= Config.XPNeed(lv) do
-		xp -= Config.XPNeed(lv)
-		lv += 1
-		if (player:GetAttribute("PerkChoices") or "") == "" then
-			offerPerks(player)
-		end
-	end
-	player:SetAttribute("XP", xp)
-	player:SetAttribute("Level", lv)
-	local ls = player:FindFirstChild("leaderstats")
-	local lvv = ls and ls:FindFirstChild("Level")
-	if lvv and lvv:IsA("IntValue") then
-		lvv.Value = lv
-	end
-end
-
-local function checkMissions(player: Player)
-	local idx = attrN(player, "Mission", 1)
-	local m = Config.Missions[idx]
-	if not m then
-		return
-	end
-	local v = player:GetAttribute(m.key)
-	local done = if m.n then (v or 0) >= m.n else v == true
-	if done then
-		idx += 1
-		player:SetAttribute("Mission", idx)
-		PlayerService.addXP(player, 25)
-		local nxt = Config.Missions[idx]
-		if nxt then
-			Net.toast(player, "tMission", "m" .. idx)
-		else
-			player:SetAttribute("Chapter1", true)
-		end
-		checkMissions(player)
-	end
-end
-
-function PlayerService.count(player: Player, key: string, n: number?)
-	player:SetAttribute(key, attrN(player, key, 0) + (n or 1))
-	checkMissions(player)
-end
-
-function PlayerService.flag(player: Player, key: string)
-	if player:GetAttribute(key) ~= true then
-		player:SetAttribute(key, true)
-		checkMissions(player)
-	end
-end
-
-function PlayerService.onEat(player: Player, kind: string)
-	local mul = perk(player, "thief") > 0 and 1.5 or 1
-	local isDog = kind == "hotdog"
-	player:SetAttribute("Hunger", math.min(100, attrN(player, "Hunger", 0) + (isDog and 35 or 8) * mul))
-	player:SetAttribute("Ammo", math.min(maxAmmo(player), attrN(player, "Ammo", 0) + (isDog and 3 or 1)))
-	PlayerService.addXP(player, math.floor((isDog and 18 or 5) * mul))
-	if isDog then
-		PlayerService.say(player, "YUM!", Color3.fromRGB(255, 204, 26))
-		PlayerService.count(player, "Hotdogs")
-	else
-		PlayerService.count(player, "Crumbs")
-	end
-end
-
-function PlayerService.tryPoop(player: Player): boolean
-	local s = state[player]
-	local ammo = attrN(player, "Ammo", 0)
-	if not s or ammo <= 0 or os.clock() < s.pooAt then
-		return false
-	end
-	s.pooAt = os.clock() + 0.4
-	player:SetAttribute("Ammo", ammo - 1)
-	return true
-end
-
-function PlayerService.suitHit(player: Player, npcId: any)
-	local s = state[player]
-	if s and not s.suitHits[npcId] then
-		s.suitHits[npcId] = true
-		PlayerService.addXP(player, 12)
-		PlayerService.count(player, "Suits")
-	end
-end
-
-local function loadData(player: Player)
-	local data = nil
-	if store then
-		local ok, res = pcall(function()
-			return (store :: DataStore):GetAsync("u" .. player.UserId)
-		end)
-		if ok then
-			data = res
-		else
-			warn("[PigeonBreakout] load failed:", res)
-		end
-	end
-	data = data or {}
-	for _, k in SAVED do
-		if data[k] ~= nil then
-			player:SetAttribute(k, data[k])
-		end
-	end
-	for _, p in Config.Perks do
-		local v = data.perks and data.perks[p.k]
-		player:SetAttribute("Perk_" .. p.k, v or 0)
-	end
+	return res or {}
 end
 
 local function saveData(player: Player)
 	if not store then
 		return
 	end
-	local data = { perks = {} }
-	for _, k in SAVED do
-		data[k] = player:GetAttribute(k)
+	local data = { coins = attrN(player, "Coins", 0), up = {}, birds = {} }
+	for _, u in Config.Upgrades do
+		data.up[u.key] = attrN(player, "Up_" .. u.key, 0)
 	end
-	for _, p in Config.Perks do
-		data.perks[p.k] = perk(player, p.k)
+	local plot = PlayerService.plotOf(player)
+	local cp = plot and coops[plot]
+	if cp then
+		for slot, rec in cp.slots do
+			table.insert(data.birds, { s = slot, b = rec.b, m = rec.m })
+		end
+	end
+	-- recruited birds still in the player's feet count as owned (stolen ones don't)
+	local s = state[player]
+	if s then
+		for _, c in s.carry do
+			if not c.origin then
+				table.insert(data.birds, { s = 0, b = c.rec.b, m = c.rec.m })
+			end
+		end
 	end
 	local ok, err = pcall(function()
 		(store :: DataStore):SetAsync("u" .. player.UserId, data)
 	end)
 	if not ok then
-		warn("[PigeonBreakout] save failed:", err)
+		warn("[PigeonEmpire] save failed:", err)
 	end
 end
+PlayerService.save = saveData
 
 local function onPlayerAdded(player: Player)
-	state[player] = { invUntil = os.clock() + 3, pooAt = 0, cooAt = 0, followers = {}, suitHits = {} }
-	player:SetAttribute("Level", 1)
-	player:SetAttribute("XP", 0)
-	player:SetAttribute("Mission", 1)
-	player:SetAttribute("Crumbs", 0)
-	player:SetAttribute("Hotdogs", 0)
-	player:SetAttribute("Suits", 0)
-	loadData(player)
-	player:SetAttribute("Hunger", 80)
-	player:SetAttribute("Feathers", Config.MaxFeathers)
-	player:SetAttribute("Ammo", 3)
-	player:SetAttribute("PerkChoices", "")
+	state[player] = { carry = {}, invUntil = os.clock() + 3, sellConfirm = {}, fullToast = 0 }
+	local data = loadData(player)
+	player:SetAttribute("Coins", tonumber(data.coins) or 0)
+	for _, u in Config.Upgrades do
+		local v = data.up and tonumber(data.up[u.key]) or 0
+		player:SetAttribute("Up_" .. u.key, math.clamp(v or 0, 0, u.max))
+	end
+	player:SetAttribute("CarryCount", 0)
+	player:SetAttribute("Income", 0)
 	local ls = Instance.new("Folder")
 	ls.Name = "leaderstats"
-	local lv = Instance.new("IntValue")
-	lv.Name = "Level"
-	lv.Value = attrN(player, "Level", 1)
-	lv.Parent = ls
+	local cv = Instance.new("NumberValue")
+	cv.Name = "Coins"
+	cv.Value = math.floor(attrN(player, "Coins", 0))
+	cv.Parent = ls
 	ls.Parent = player
-	spawnPigeon(player)
-	if attrN(player, "Mission", 1) > #Config.Missions then
-		player:SetAttribute("Chapter1", true)
+	if deps.Shop then
+		deps.Shop.onJoin(player)
 	end
-end
 
-local function clearFollowers(s: State)
-	for _, m in s.followers do
-		m:Destroy()
+	-- claim a coop
+	local plot: number? = nil
+	for i = 1, #Layout.PLOTS do
+		local cp = coops[i]
+		if cp and not cp.owner then
+			plot = i
+			break
+		end
 	end
-	table.clear(s.followers)
-end
-
-local function onCoo(player: Player)
-	local s = state[player]
-	if not s or os.clock() < s.cooAt then
-		return
-	end
-	s.cooAt = os.clock() + 0.8
-	PlayerService.say(player, "Coo!")
-	local want = perk(player, "coo") * 3
-	local root = PlayerService.getRoot(player)
-	if want > #s.followers and root then
-		for _ = #s.followers + 1, want do
-			local f = PigeonModel.build(Color3.fromRGB(math.random(110, 175), math.random(115, 175), math.random(120, 185)))
-			if f.PrimaryPart then
-				f.PrimaryPart.Anchored = true
+	if plot then
+		local cp = coops[plot]
+		cp.owner = player
+		cp.bank = 0
+		cp.lockedUntil = 0
+		cp.lockReady = 0
+		player:SetAttribute("Plot", plot)
+		for _, b in (data.birds or {}) do
+			if typeof(b) == "table" and Config.Breeds[b.b] then
+				local rec = { b = b.b, m = if typeof(b.m) == "string" then b.m else "" }
+				local slot = tonumber(b.s) or 0
+				if slot < 1 or slot > slotCount(player) or cp.slots[slot] then
+					slot = freeSlot(plot) or 0
+				end
+				if slot > 0 then
+					placeBird(plot, slot, rec)
+				end
 			end
-			f.Name = "Follower"
-			f:PivotTo(CFrame.new(root.Position + Vector3.new(math.random(-40, 40), math.random(20, 40), math.random(-40, 40))))
-			f.Parent = workspace
-			table.insert(s.followers, f)
 		end
-		Net.toast(player, "tCooFlock")
+		refreshSign(plot)
+	else
+		Net.toast(player, "tNoPlot")
+	end
+	spawnPigeon(player)
+end
+
+local function onPlayerRemoving(player: Player)
+	saveData(player)
+	local s = state[player]
+	if s then
+		for _, c in s.carry do
+			c.model:Destroy()
+			if c.origin then
+				-- give stolen birds back to their owner
+				local cp = coops[c.origin.plot]
+				if cp and cp.owner and cp.owner.UserId == c.origin.userId and not cp.slots[c.origin.slot] then
+					placeBird(c.origin.plot, c.origin.slot, c.rec)
+				end
+			end
+		end
+	end
+	state[player] = nil
+	local plot = PlayerService.plotOf(player)
+	local cp = plot and coops[plot]
+	if plot and cp and cp.owner == player then
+		for slot in cp.slots do
+			removeBird(plot, slot)
+		end
+		cp.owner = nil
+		cp.bank = 0
+		cp.lockedUntil = 0
+		if cp.model then
+			cp.model:SetAttribute("LockedUntil", 0)
+			local dome = cp.model:FindFirstChild("LockDome")
+			if dome and dome:IsA("BasePart") then
+				dome.Transparency = 1
+			end
+		end
+		refreshSign(plot)
 	end
 end
 
-function PlayerService.start()
+------------------------------------------------------------------ loops
+local function tickIncome()
+	local t = now()
+	for plot, cp in coops do
+		local owner = cp.owner
+		if owner then
+			local inc = 0
+			for _, rec in cp.slots do
+				inc += Config.Income(rec)
+			end
+			if owner:GetAttribute("VIP") then
+				inc *= 2
+			end
+			owner:SetAttribute("Income", inc)
+			local root = PlayerService.getRoot(owner)
+			if root and inZone(plot, root.Position) then
+				PlayerService.addCoins(owner, inc + cp.bank)
+				cp.bank = 0
+			else
+				cp.bank += inc
+			end
+			refreshSign(plot)
+		end
+		if cp.model and cp.lockedUntil > 0 and t >= cp.lockedUntil then
+			cp.lockedUntil = 0
+			cp.model:SetAttribute("LockedUntil", 0)
+			local dome = cp.model:FindFirstChild("LockDome")
+			if dome and dome:IsA("BasePart") then
+				dome.Transparency = 1
+			end
+		end
+	end
+end
+
+local function tickDeposit()
+	for player, s in state do
+		if #s.carry > 0 then
+			local plot = PlayerService.plotOf(player)
+			local root = PlayerService.getRoot(player)
+			if plot and root and inZone(plot, root.Position) then
+				local keep = {}
+				for _, c in s.carry do
+					local slot = freeSlot(plot)
+					if slot then
+						c.model:Destroy()
+						placeBird(plot, slot, c.rec)
+						Net.toast(player, "tDeposit", c.rec)
+						PlayerService.say(player, "HOME!", Color3.fromRGB(120, 230, 140))
+					else
+						table.insert(keep, c)
+					end
+				end
+				s.carry = keep
+				updateCarryAttr(player)
+				if #keep > 0 and os.clock() > s.fullToast then
+					s.fullToast = os.clock() + 6
+					Net.toast(player, "tFull")
+				end
+			end
+		end
+	end
+end
+
+function PlayerService.start(services: any)
+	deps = services
 	Players.CharacterAutoLoads = false
+	birdFolder = Instance.new("Folder")
+	birdFolder.Name = "CoopBirds"
+	birdFolder.Parent = workspace
+	carriedFolder = Instance.new("Folder")
+	carriedFolder.Name = "Carried"
+	carriedFolder.Parent = workspace
+
+	local coopsFolder = workspace:WaitForChild("City"):WaitForChild("Coops")
+	for i = 1, #Layout.PLOTS do
+		local m = coopsFolder:FindFirstChild("Plot" .. i)
+		coops[i] = { owner = nil, slots = {}, models = {}, bank = 0, lockedUntil = 0, lockReady = 0, model = if m and m:IsA("Model") then m else nil }
+	end
+
 	local R = Net.Remotes
-	local cooRemote = R:WaitForChild("Coo") :: RemoteEvent
-	local perkRemote = R:WaitForChild("ChoosePerk") :: RemoteEvent
-	cooRemote.OnServerEvent:Connect(onCoo)
-	perkRemote.OnServerEvent:Connect(function(player: Player, k: any)
-		if typeof(k) ~= "string" then
-			return
+	local interact = R:WaitForChild("Interact") :: RemoteEvent
+	local upgrade = R:WaitForChild("Upgrade") :: RemoteEvent
+	local lock = R:WaitForChild("Lock") :: RemoteEvent
+	local coo = R:WaitForChild("Coo") :: RemoteEvent
+	interact.OnServerEvent:Connect(onInteract)
+	upgrade.OnServerEvent:Connect(onUpgrade)
+	lock.OnServerEvent:Connect(onLock)
+	local cooAt: { [Player]: number } = {}
+	coo.OnServerEvent:Connect(function(player)
+		if (cooAt[player] or 0) < os.clock() then
+			cooAt[player] = os.clock() + 0.8
+			PlayerService.say(player, "Coo!")
 		end
-		local raw = player:GetAttribute("PerkChoices")
-		local choices = string.split(if typeof(raw) == "string" then raw else "", ",")
-		if not table.find(choices, k) then
-			return
-		end
-		player:SetAttribute("Perk_" .. k, perk(player, k) + 1)
-		player:SetAttribute("PerkChoices", "")
-		Net.toast(player, "tPerk", "perk_" .. k)
 	end)
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, p in Players:GetPlayers() do
 		task.spawn(onPlayerAdded, p)
 	end
-	Players.PlayerRemoving:Connect(function(player)
-		saveData(player)
-		local s = state[player]
-		if s then
-			clearFollowers(s)
-		end
-		state[player] = nil
-	end)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	game:BindToClose(function()
 		for _, p in Players:GetPlayers() do
 			saveData(p)
 		end
 	end)
 
-	-- hunger, roof / cage checks, autosave
-	local rayParams = RaycastParams.new()
-	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	task.spawn(function()
-		local tick = 0
+		local n = 0
 		while true do
-			task.wait(0.5)
-			tick += 1
-			for _, player in Players:GetPlayers() do
-				local root = PlayerService.getRoot(player)
-				if tick % 2 == 0 then
-					local h = math.max(0, attrN(player, "Hunger", 0) - 0.55)
-					player:SetAttribute("Hunger", h)
-					if h <= 0 and math.random() < 0.12 then
-						PlayerService.damage(player)
-					end
-				end
-				if root then
-					local pos = root.Position
-					if pos.Y > 20 then
-						local hit = workspace:Raycast(pos, Vector3.new(0, -4, 0), rayParams)
-						if hit then
-							PlayerService.flag(player, "Roof")
-						end
-					end
-					if (pos - Layout.CAGE).Magnitude < 50 then
-						PlayerService.flag(player, "Cage")
-					end
-				end
+			task.wait(0.25)
+			n += 1
+			tickDeposit()
+			if n % 4 == 0 then
+				tickIncome()
 			end
-			if tick % 240 == 0 then
+			if n % 480 == 0 then
 				for _, p in Players:GetPlayers() do
 					task.spawn(saveData, p)
-				end
-			end
-		end
-	end)
-
-	-- followers trail behind their leader
-	RunService.Heartbeat:Connect(function(dt)
-		for player, s in state do
-			local root = PlayerService.getRoot(player)
-			if root and #s.followers > 0 then
-				for i, f in s.followers do
-					local side = (i % 2 == 0 and 1 or -1) * (4 + math.floor((i - 1) / 2) * 3)
-					local back = 7 + math.floor((i - 1) / 2) * 4
-					local target = root.CFrame * CFrame.new(side, 1.5 + (i % 3), back)
-					local cur = f:GetPivot()
-					f:PivotTo(cur:Lerp(target, math.min(1, dt * 3)))
 				end
 			end
 		end

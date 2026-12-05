@@ -39,6 +39,7 @@ Flight.touchMove = Vector2.zero
 Flight.say = nil :: ((string, Vector3, Color3?) -> ())?
 Flight.puff = nil :: ((Vector3, number) -> ())?
 Flight.toast = nil :: ((string) -> ())?
+Flight.onInteract = nil :: (() -> ())?
 
 local root: BasePart? = nil
 local drivePos: AlignPosition? = nil
@@ -51,8 +52,9 @@ local look = Vector3.zero
 local gamepad = Vector2.zero
 local flapPressed, flapHeld, diveHeld = false, false, false
 
-local function perk(k: string): number
-	return player:GetAttribute("Perk_" .. k) or 0
+local function attr(k: string): number
+	local v = player:GetAttribute(k)
+	return if typeof(v) == "number" then v else 0
 end
 
 local function fwd(): Vector3
@@ -182,12 +184,6 @@ local function poop()
 	if not root then
 		return
 	end
-	if (player:GetAttribute("Ammo") or 0) <= 0 then
-		if Flight.toast then
-			Flight.toast("tNoAmmo")
-		end
-		return
-	end
 	local v = fwd() * (st.mode == "air" and st.speed * 0.8 or 0) + Vector3.new(0, math.min(st.vy, 0) - 4, 0)
 	local poopRemote = Remotes:WaitForChild("Poop") :: RemoteEvent
 	poopRemote:FireServer(v)
@@ -205,7 +201,10 @@ local function step(dt: number)
 	local tx, tz = moveInput()
 	local turn = -tx
 	local ctrl = st.stun > 0 and 0.35 or 1
-	local cost = F.FlapCost * (perk("wing") > 0 and 0.65 or 1)
+	local cost = F.FlapCost * (1 - 0.1 * attr("Up_wing"))
+	local slow = F.CarrySlow ^ attr("CarryCount")
+	local maxSpeed = (F.MaxSpeed + 6 * attr("Up_speed")) * slow
+	local diveMax = (F.DiveMax + 6 * attr("Up_speed")) * slow
 	local wantFlap = (flapPressed or (flapHeld and st.flapT <= 0)) and st.stun <= 0
 	flapPressed = false
 	st.dive = diveHeld and st.stun <= 0 and st.mode == "air"
@@ -238,7 +237,7 @@ local function step(dt: number)
 				st.vy += -tz * F.PullUp * dt
 			end
 		end
-		st.speed += (F.BaseSpeed - st.speed) * 0.15 * dt
+		st.speed += (F.BaseSpeed * slow - st.speed) * 0.15 * dt
 		if wantFlap then
 			if st.sta >= cost then
 				st.sta -= cost
@@ -256,12 +255,12 @@ local function step(dt: number)
 		st.vy -= F.Gravity * dt
 		if st.dive then
 			st.vy += (F.DiveVY - st.vy) * math.min(1, dt * 3)
-			st.speed = math.min(st.speed + 24 * dt, F.DiveMax * (perk("dive") > 0 and 1.2 or 1))
+			st.speed = math.min(st.speed + 24 * dt, diveMax)
 		else
 			if st.vy < F.GlideSink and not pull then
 				st.vy += (F.GlideSink - st.vy) * math.min(1, dt * 6)
 			end
-			st.speed = math.clamp(st.speed, F.MinSpeed, pull and F.DiveMax or F.MaxSpeed)
+			st.speed = math.clamp(st.speed, F.MinSpeed * slow, pull and diveMax or maxSpeed)
 		end
 		st.sta = math.min(100, st.sta + F.StaminaAir * dt)
 		airMove(fwd() * st.speed * dt + Vector3.new(0, st.vy * dt, 0))
@@ -349,6 +348,12 @@ local function bindActions()
 			poop()
 		end
 		return Enum.ContextActionResult.Sink
+	end, true, 3000, Enum.KeyCode.F, Enum.KeyCode.ButtonR1)
+	ContextActionService:BindActionAtPriority("PB_Interact", function(_, s)
+		if s == B and Flight.onInteract then
+			Flight.onInteract()
+		end
+		return Enum.ContextActionResult.Sink
 	end, true, 3000, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
 	ContextActionService:BindActionAtPriority("PB_Coo", function(_, s)
 		if s == B then
@@ -359,12 +364,14 @@ local function bindActions()
 	end, true, 3000, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
 	ContextActionService:SetTitle("PB_Flap", Config.T("btnFlap"))
 	ContextActionService:SetTitle("PB_Dive", Config.T("btnDive"))
-	ContextActionService:SetTitle("PB_Poop", Config.T("btnPoop"))
+	ContextActionService:SetTitle("PB_Poop", Config.T("btnDrop"))
+	ContextActionService:SetTitle("PB_Interact", Config.T("btnInteract"))
 	ContextActionService:SetTitle("PB_Coo", Config.T("btnCoo"))
 	ContextActionService:SetPosition("PB_Flap", UDim2.new(1, -120, 1, -130))
 	ContextActionService:SetPosition("PB_Dive", UDim2.new(1, -210, 1, -80))
 	ContextActionService:SetPosition("PB_Poop", UDim2.new(1, -220, 1, -175))
 	ContextActionService:SetPosition("PB_Coo", UDim2.new(1, -120, 1, -225))
+	ContextActionService:SetPosition("PB_Interact", UDim2.new(1, -310, 1, -130))
 end
 
 function Flight.start()
@@ -391,7 +398,7 @@ function Flight.start()
 			task.wait(0.15)
 			local food = workspace:FindFirstChild("Food")
 			if root and food and st.mode == "ground" then
-				local range = perk("thief") > 0 and 10 or 6
+				local range = 6
 				for _, m in food:GetChildren() do
 					if m:IsA("Model") and m.PrimaryPart and not pending[m] and (m.PrimaryPart.Position - st.pos).Magnitude < range then
 						pending[m] = true

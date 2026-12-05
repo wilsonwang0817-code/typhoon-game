@@ -20,6 +20,44 @@ Layout.PEST_SIZE = Vector3.new(88, 40, 80)
 Layout.CAGE = Vector3.new(320, 41.6, -320)
 Layout.CAGE_R = 16
 
+-- Rooftop coops: one per player, on the lot of each block that faces the park.
+Layout.PLOT_H = 36
+Layout.PLOT_TOP = Layout.CURB + Layout.PLOT_H
+Layout.PLOTS = {
+	Vector3.new(134, 0, -26),
+	Vector3.new(-134, 0, 26),
+	Vector3.new(26, 0, 134),
+	Vector3.new(-26, 0, -134),
+	Vector3.new(134, 0, 134),
+	Vector3.new(-134, 0, 134),
+	Vector3.new(134, 0, -134),
+	Vector3.new(-134, 0, -134),
+}
+Layout.PLOT_ZONE = 22
+
+-- Coop slot positions (root of a standing pigeon), 4 columns x 3 rows.
+function Layout.slotPos(plot: number, slot: number): Vector3
+	local c = Layout.PLOTS[plot]
+	local i = slot - 1
+	local col = i % 4
+	local row = math.floor(i / 4)
+	return Vector3.new(c.X - 10.5 + col * 7, Layout.PLOT_TOP + 1.2 + 1.6, c.Z - 6 + row * 7)
+end
+
+function Layout.plotSpawn(plot: number): Vector3
+	local c = Layout.PLOTS[plot]
+	return Vector3.new(c.X, Layout.PLOT_TOP + 1.6, c.Z + 16)
+end
+
+function Layout.plotAt(x: number, z: number): number?
+	for i, p in Layout.PLOTS do
+		if math.abs(p.X - x) < 1 and math.abs(p.Z - z) < 1 then
+			return i
+		end
+	end
+	return nil
+end
+
 function Layout.sidewalk(bx: number, bz: number, s: number): Vector3
 	local L = 112
 	local k = s % Layout.WALK_LEN

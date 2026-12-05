@@ -1,14 +1,19 @@
 -- Builds a cartoon pigeon out of parts. Faces -Z (Roblox LookVector).
--- The model's PrimaryPart is an invisible "Root"; wings hang on Welds named WingL / WingR
--- so clients can animate them by changing Weld.C0.
+-- PrimaryPart is an invisible "Root". Each wing is a 3-joint chain so it can bend while flapping:
+--   Root --WingX--> ArmX --HandX--> HandPartX --PrimX--> PrimX   (X = L or R)
+-- Clients animate the welds' C0 (see client/Visuals). Breed and mutation change the look.
 local CollectionService = game:GetService("CollectionService")
+local Config = require(script.Parent:WaitForChild("Config"))
 
 local PigeonModel = {}
 
 PigeonModel.SHOULDER = {
-	L = CFrame.new(-0.95, 0.45, 0.1),
-	R = CFrame.new(0.95, 0.45, 0.1),
+	L = CFrame.new(-0.9, 0.45, 0.05),
+	R = CFrame.new(0.9, 0.45, 0.05),
 }
+PigeonModel.ARM = 1.2
+PigeonModel.HAND = 1.1
+PigeonModel.PRIM = 1.3
 
 local function mk(parent: Instance, name: string, size: Vector3, color: Color3, shape: string?, material: Enum.Material?): Part
 	local p = Instance.new("Part")
@@ -34,9 +39,29 @@ local function mk(parent: Instance, name: string, size: Vector3, color: Color3, 
 	return p
 end
 
-function PigeonModel.build(tint: Color3?): Model
+local function weldTo(a: BasePart, b: BasePart)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = a
+	w.Part1 = b
+	w.Parent = b
+end
+
+local function darker(c: Color3, k: number): Color3
+	return Color3.new(c.R * k, c.G * k, c.B * k)
+end
+
+export type Opts = { breed: string?, mutation: string?, tint: Color3? }
+
+function PigeonModel.build(opts: Opts?): Model
+	local o: Opts = opts or {}
+	local breedKey = o.breed or "street"
+	local breed = Config.Breeds[breedKey] or Config.Breeds.street
+	local mutation = o.mutation or ""
+
 	local model = Instance.new("Model")
 	model.Name = "Pigeon"
+	model:SetAttribute("Breed", breedKey)
+	model:SetAttribute("Mutation", mutation)
 
 	local root = Instance.new("Part")
 	root.Name = "Root"
@@ -50,64 +75,169 @@ function PigeonModel.build(tint: Color3?): Model
 	root.Parent = model
 	model.PrimaryPart = root
 
-	local grey = tint or Color3.fromRGB(143, 151, 165)
-	local pieces = {}
-	local function add(name: string, size: Vector3, color: Color3, offset: CFrame, shape: string?, material: Enum.Material?)
-		local p = mk(model, name, size, color, shape, material)
+	local body = o.tint or breed.body
+	local neckC = breed.neck
+	local wingC = darker(body, 0.88)
+	local tipC = darker(body, 0.55)
+	local skin = Color3.fromRGB(230, 107, 74)
+	local mat = Enum.Material.SmoothPlastic
+	if mutation == "gold" then
+		body, neckC, wingC, tipC = Color3.fromRGB(255, 200, 60), Color3.fromRGB(255, 220, 110), Color3.fromRGB(240, 180, 40), Color3.fromRGB(200, 130, 20)
+		mat = Enum.Material.Foil
+	end
+
+	local function add(name: string, size: Vector3, color: Color3, offset: CFrame, shape: string?, material: Enum.Material?): Part
+		local p = mk(model, name, size, color, shape, material or mat)
 		p.CFrame = root.CFrame * offset
-		table.insert(pieces, p)
+		weldTo(root, p)
 		return p
 	end
 
-	add("Body", Vector3.new(2.2, 1.9, 3.0), grey, CFrame.new(0, 0, 0), "sphere")
-	add("Belly", Vector3.new(1.7, 1.4, 2.3), Color3.fromRGB(201, 206, 214), CFrame.new(0, -0.3, -0.25), "sphere")
-	local neck = add("Neck", Vector3.new(1.35, 1.5, 1.35), Color3.fromRGB(78, 143, 128), CFrame.new(0, 0.7, -0.95), "sphere")
+	add("Body", Vector3.new(2.2, 1.9, 3.0), body, CFrame.new(0, 0, 0), "sphere")
+	add("Belly", Vector3.new(1.7, 1.4, 2.3), darker(body, 1.15):Lerp(Color3.new(1, 1, 1), 0.35), CFrame.new(0, -0.3, -0.25), "sphere")
+	local neck = add("Neck", Vector3.new(1.35, 1.5, 1.35), neckC, CFrame.new(0, 0.7, -0.95), "sphere")
 	neck.Reflectance = 0.25
-	add("Head", Vector3.new(1.15, 1.15, 1.2), Color3.fromRGB(125, 134, 150), CFrame.new(0, 1.35, -1.3), "sphere")
+	add("Head", Vector3.new(1.15, 1.15, 1.2), darker(body, 0.92), CFrame.new(0, 1.35, -1.3), "sphere")
 	for _, s in { -1, 1 } do
-		add("Eye", Vector3.new(0.3, 0.3, 0.3), Color3.fromRGB(240, 138, 42), CFrame.new(s * 0.45, 1.5, -1.6), "sphere")
-		add("Pupil", Vector3.new(0.15, 0.15, 0.15), Color3.fromRGB(17, 17, 17), CFrame.new(s * 0.53, 1.52, -1.66), "sphere")
+		add("Eye", Vector3.new(0.32, 0.32, 0.32), Color3.fromRGB(240, 138, 42), CFrame.new(s * 0.45, 1.5, -1.6), "sphere", Enum.Material.SmoothPlastic)
+		add("Pupil", Vector3.new(0.16, 0.16, 0.16), Color3.fromRGB(17, 17, 17), CFrame.new(s * 0.53, 1.52, -1.66), "sphere", Enum.Material.SmoothPlastic)
 	end
-	add("Beak", Vector3.new(0.3, 0.26, 0.7), Color3.fromRGB(232, 192, 138), CFrame.new(0, 1.22, -2.0) * CFrame.Angles(-0.15, 0, 0), "sphere")
-	add("Cere", Vector3.new(0.32, 0.18, 0.25), Color3.fromRGB(240, 240, 235), CFrame.new(0, 1.38, -1.82), "sphere")
-	add("Tail", Vector3.new(1.0, 0.22, 1.5), Color3.fromRGB(89, 96, 107), CFrame.new(0, 0.15, 1.85) * CFrame.Angles(0.25, 0, 0))
-	add("TailTip", Vector3.new(1.02, 0.24, 0.35), Color3.fromRGB(40, 44, 52), CFrame.new(0, 0.32, 2.5) * CFrame.Angles(0.25, 0, 0))
+	add("Beak", Vector3.new(0.3, 0.26, 0.7), Color3.fromRGB(232, 192, 138), CFrame.new(0, 1.22, -2.0) * CFrame.Angles(-0.15, 0, 0), "sphere", Enum.Material.SmoothPlastic)
+	add("Cere", Vector3.new(0.32, 0.18, 0.25), Color3.fromRGB(240, 240, 235), CFrame.new(0, 1.38, -1.82), "sphere", Enum.Material.SmoothPlastic)
 	for _, s in { -1, 1 } do
-		add("Leg", Vector3.new(0.9, 0.16, 0.16), Color3.fromRGB(230, 107, 74), CFrame.new(s * 0.4, -1.15, -0.1) * CFrame.Angles(0, 0, math.pi / 2), "cyl")
-		add("Foot", Vector3.new(0.4, 0.12, 0.55), Color3.fromRGB(230, 107, 74), CFrame.new(s * 0.4, -1.55, -0.3))
+		add("Leg", Vector3.new(0.9, 0.16, 0.16), skin, CFrame.new(s * 0.4, -1.15, -0.1) * CFrame.Angles(0, 0, math.pi / 2), "cyl", Enum.Material.SmoothPlastic)
+		add("Foot", Vector3.new(0.4, 0.12, 0.55), skin, CFrame.new(s * 0.4, -1.55, -0.3), nil, Enum.Material.SmoothPlastic)
 	end
 
-	for _, p in pieces do
-		local w = Instance.new("WeldConstraint")
-		w.Part0 = root
-		w.Part1 = p
-		w.Parent = p
+	-- tail (fantails get a big upright fan)
+	if breed.fan then
+		add("Tail", Vector3.new(3.0, 2.6, 0.3), body, CFrame.new(0, 1.1, 1.75) * CFrame.Angles(-0.25, 0, 0), "sphere")
+	else
+		add("Tail", Vector3.new(1.0, 0.22, 1.5), darker(body, 0.75), CFrame.new(0, 0.15, 1.85) * CFrame.Angles(0.25, 0, 0))
+		add("TailTip", Vector3.new(1.02, 0.24, 0.35), tipC, CFrame.new(0, 0.32, 2.5) * CFrame.Angles(0.25, 0, 0))
+	end
+	if breed.frill then
+		add("Frill", Vector3.new(2.1, 1.9, 1.5), neckC, CFrame.new(0, 1.15, -0.95), "sphere")
+	end
+	if breed.pouch then
+		add("Pouch", Vector3.new(2.0, 2.0, 1.8), neckC, CFrame.new(0, 0.55, -1.15), "sphere")
+	end
+	if breed.crest then
+		for i = -2, 2 do
+			add("Crest", Vector3.new(0.12, 1.1, 0.5), neckC, CFrame.new(i * 0.14, 2.05, -1.25 + math.abs(i) * 0.05) * CFrame.Angles(0, 0, i * 0.28), "sphere")
+		end
+	end
+	if breed.crown then
+		local gold = Color3.fromRGB(255, 205, 60)
+		add("Crown", Vector3.new(0.35, 0.8, 0.8), gold, CFrame.new(0, 1.95, -1.3) * CFrame.Angles(0, 0, math.pi / 2), "cyl", Enum.Material.Foil)
+		for i = 0, 4 do
+			local a = i / 5 * math.pi * 2
+			add("CrownSpike", Vector3.new(0.15, 0.35, 0.15), gold, CFrame.new(math.cos(a) * 0.32, 2.25, -1.3 + math.sin(a) * 0.32), nil, Enum.Material.Foil)
+		end
+	end
+	if breed.spots then
+		for _, v in { Vector3.new(0.6, 0.6, 0.4), Vector3.new(-0.5, 0.5, 0.8), Vector3.new(0.2, 0.8, 1.0) } do
+			add("Spot", Vector3.new(0.5, 0.3, 0.6), Color3.fromRGB(120, 76, 52), CFrame.new(v), "sphere")
+		end
 	end
 
+	-- wings: 3 jointed segments per side
 	for _, side in { "L", "R" } do
 		local s = side == "L" and -1 or 1
-		local wing = mk(model, "Wing" .. side, Vector3.new(2.6, 0.18, 1.5), Color3.fromRGB(124, 132, 146))
-		local stripe = mk(model, "WingBar" .. side, Vector3.new(1.2, 0.2, 0.35), Color3.fromRGB(60, 66, 76))
-		local tip = mk(model, "WingTip" .. side, Vector3.new(0.9, 0.19, 1.2), Color3.fromRGB(70, 76, 88))
-		stripe.CFrame = wing.CFrame * CFrame.new(s * 0.3, 0, 0.35)
-		tip.CFrame = wing.CFrame * CFrame.new(s * 1.0, 0, 0.1)
-		for _, q in { stripe, tip } do
-			local wc = Instance.new("WeldConstraint")
-			wc.Part0 = wing
-			wc.Part1 = q
-			wc.Parent = q
+		local A, Hh, Pp = PigeonModel.ARM, PigeonModel.HAND, PigeonModel.PRIM
+		local arm = mk(model, "Arm" .. side, Vector3.new(A, 0.22, 1.55), wingC, nil, mat)
+		local hand = mk(model, "HandPart" .. side, Vector3.new(Hh, 0.18, 1.35), wingC, nil, mat)
+		local prim = mk(model, "Prim" .. side, Vector3.new(Pp, 0.14, 1.45), tipC, nil, mat)
+		if breed.bars then
+			for k = 0, 1 do
+				local bar = mk(model, "Bar", Vector3.new(A * 0.9, 0.24, 0.18), Color3.fromRGB(40, 44, 52))
+				bar.CFrame = arm.CFrame * CFrame.new(0, 0, 0.1 + k * 0.4)
+				weldTo(arm, bar)
+			end
 		end
-		local weld = Instance.new("Weld")
-		weld.Name = "Wing" .. side
-		weld.Part0 = root
-		weld.Part1 = wing
-		weld.C0 = PigeonModel.SHOULDER[side]
-		weld.C1 = CFrame.new(-s * 1.25, 0, 0)
-		weld.Parent = root
+		for k = 0, 2 do
+			local f = mk(model, "Feather", Vector3.new(0.9, 0.12, 0.28), darker(tipC, 0.8), nil, mat)
+			f.CFrame = prim.CFrame * CFrame.new(s * 0.25, 0, 0.75 - k * 0.15) * CFrame.Angles(0, s * (0.15 + k * 0.12), 0)
+			weldTo(prim, f)
+		end
+		if breed.glow or mutation == "neon" then
+			prim.Material = Enum.Material.Neon
+			prim.Color = breed.glow and Color3.fromRGB(150, 90, 255) or neckC
+		end
+		local w1 = Instance.new("Weld")
+		w1.Name = "Wing" .. side
+		w1.Part0 = root
+		w1.Part1 = arm
+		w1.C0 = PigeonModel.SHOULDER[side]
+		w1.C1 = CFrame.new(-s * A / 2, 0, 0)
+		w1.Parent = root
+		local w2 = Instance.new("Weld")
+		w2.Name = "Hand" .. side
+		w2.Part0 = arm
+		w2.Part1 = hand
+		w2.C0 = CFrame.new(s * A / 2, 0, 0.05)
+		w2.C1 = CFrame.new(-s * Hh / 2, 0, 0)
+		w2.Parent = root
+		local w3 = Instance.new("Weld")
+		w3.Name = "Prim" .. side
+		w3.Part0 = hand
+		w3.Part1 = prim
+		w3.C0 = CFrame.new(s * Hh / 2, 0, 0.08)
+		w3.C1 = CFrame.new(-s * Pp / 2, 0, -0.05)
+		w3.Parent = root
+	end
+
+	if breed.glow or mutation == "neon" then
+		neck.Material = Enum.Material.Neon
+	end
+	if mutation == "rainbow" then
+		model:SetAttribute("Rainbow", true)
 	end
 
 	CollectionService:AddTag(model, "Pigeon")
 	return model
+end
+
+-- Floating name tag: rarity colour, name, income or price.
+function PigeonModel.tag(model: Model, rec: { b: string, m: string? }, line2: string?)
+	local root = model.PrimaryPart
+	if not root then
+		return
+	end
+	local old = root:FindFirstChild("Tag")
+	if old then
+		old:Destroy()
+	end
+	local breed = Config.Breeds[rec.b] or Config.Breeds.street
+	local rar = Config.Rarities[breed.rarity]
+	local g = Instance.new("BillboardGui")
+	g.Name = "Tag"
+	g.Size = UDim2.fromOffset(180, 54)
+	g.StudsOffset = Vector3.new(0, 3.6, 0)
+	g.MaxDistance = 120
+	g.LightInfluence = 0
+	g:SetAttribute("Breed", rec.b)
+	g:SetAttribute("Mutation", rec.m or "")
+	g:SetAttribute("Line2", line2 or "")
+	local list = Instance.new("UIListLayout")
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.Parent = g
+	local function line(name: string, text: string, color: Color3, size: number)
+		local t = Instance.new("TextLabel")
+		t.Name = name
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.new(1, 0, 0, size + 4)
+		t.Font = Enum.Font.FredokaOne
+		t.TextSize = size
+		t.Text = text
+		t.TextColor3 = color
+		t.TextStrokeTransparency = 0.2
+		t.Parent = g
+	end
+	line("Rarity", string.upper(rar.key), rar.color, 14)
+	line("Name", rec.b, Color3.new(1, 1, 1), 16)
+	line("Info", line2 or "", Color3.fromRGB(255, 230, 120), 14)
+	g.Parent = root
 end
 
 return PigeonModel

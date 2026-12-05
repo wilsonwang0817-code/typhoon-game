@@ -1,4 +1,4 @@
--- Game-wide tuning, mission list, perks and all player-facing text (English + 繁體中文).
+-- Game-wide tuning, pigeon catalogue, upgrades, store items and all player-facing text (English + 繁體中文).
 local Config = {}
 
 Config.Flight = {
@@ -22,152 +22,267 @@ Config.Flight = {
 	FlapCost = 9,
 	StaminaGround = 28,
 	StaminaAir = 3,
+	CarrySlow = 0.85, -- speed multiplier per carried pigeon
 }
 
-Config.Missions = {
-	{ key = "Roof" },
-	{ key = "Crumbs", n = 10 },
-	{ key = "Hotdogs", n = 1 },
-	{ key = "Suits", n = 3 },
-	{ key = "Cage" },
+-- Rarity tiers: weight = spawn weight, income = coins per second in a coop, price = coins to recruit.
+Config.Rarities = {
+	{ key = "common", weight = 600, income = 1, price = 0, color = Color3.fromRGB(190, 196, 204) },
+	{ key = "uncommon", weight = 250, income = 3, price = 40, color = Color3.fromRGB(96, 214, 120) },
+	{ key = "rare", weight = 100, income = 9, price = 250, color = Color3.fromRGB(84, 160, 255) },
+	{ key = "epic", weight = 38, income = 28, price = 1500, color = Color3.fromRGB(176, 108, 255) },
+	{ key = "legendary", weight = 10, income = 90, price = 9000, color = Color3.fromRGB(255, 196, 40) },
+	{ key = "mythic", weight = 2, income = 320, price = 60000, color = Color3.fromRGB(255, 92, 170) },
 }
 
-Config.Perks = {
-	{ k = "wing", path = "general", max = 1 },
-	{ k = "dive", path = "fighter", max = 1 },
-	{ k = "thief", path = "thief", max = 1 },
-	{ k = "sneak", path = "thief", max = 1 },
-	{ k = "big", path = "leader", max = 1 },
-	{ k = "coo", path = "leader", max = 2 },
+-- Breeds per rarity. Visual extras are interpreted by PigeonModel.
+Config.Breeds = {
+	street = { rarity = 1, body = Color3.fromRGB(143, 151, 165), neck = Color3.fromRGB(78, 143, 128) },
+	rock = { rarity = 1, body = Color3.fromRGB(92, 98, 110), neck = Color3.fromRGB(70, 110, 120) },
+	homer = { rarity = 2, body = Color3.fromRGB(122, 140, 170), neck = Color3.fromRGB(90, 130, 150), bars = true },
+	tumbler = { rarity = 2, body = Color3.fromRGB(236, 232, 224), neck = Color3.fromRGB(150, 98, 70), spots = true },
+	fantail = { rarity = 3, body = Color3.fromRGB(248, 248, 244), neck = Color3.fromRGB(220, 220, 214), fan = true },
+	jacobin = { rarity = 3, body = Color3.fromRGB(150, 52, 44), neck = Color3.fromRGB(240, 236, 228), frill = true },
+	pouter = { rarity = 4, body = Color3.fromRGB(180, 186, 200), neck = Color3.fromRGB(150, 160, 190), pouch = true },
+	crowned = { rarity = 4, body = Color3.fromRGB(96, 130, 196), neck = Color3.fromRGB(70, 96, 170), crest = true },
+	golden = { rarity = 5, body = Color3.fromRGB(240, 196, 70), neck = Color3.fromRGB(220, 150, 40), crest = true },
+	royal = { rarity = 5, body = Color3.fromRGB(110, 70, 170), neck = Color3.fromRGB(230, 190, 60), crown = true },
+	cosmic = { rarity = 6, body = Color3.fromRGB(30, 30, 60), neck = Color3.fromRGB(120, 60, 220), crown = true, glow = true },
+}
+Config.BreedOrder = { "street", "rock", "homer", "tumbler", "fantail", "jacobin", "pouter", "crowned", "golden", "royal", "cosmic" }
+
+-- Mutations multiply income. chance = base chance per spawn (luck multiplies it).
+Config.Mutations = {
+	{ key = "gold", mult = 2, chance = 0.04 },
+	{ key = "neon", mult = 3, chance = 0.015 },
+	{ key = "rainbow", mult = 5, chance = 0.004 },
 }
 
-Config.PathColor = {
-	general = Color3.fromRGB(75, 94, 107),
-	fighter = Color3.fromRGB(196, 80, 47),
-	thief = Color3.fromRGB(47, 143, 91),
-	leader = Color3.fromRGB(138, 107, 255),
+-- Upgrades bought with coins. cost(level) = base * growth^level.
+Config.Upgrades = {
+	{ key = "speed", max = 5, base = 120, growth = 3 },
+	{ key = "wing", max = 5, base = 90, growth = 3 },
+	{ key = "slots", max = 6, base = 200, growth = 2.6 },
+	{ key = "carry", max = 2, base = 600, growth = 8 },
 }
+Config.BaseSlots = 6
+Config.MaxSlots = 12
+Config.BaseCarry = 1
 
-Config.MaxFeathers = 3
-Config.BaseAmmo = 5
-
-function Config.XPNeed(level: number): number
-	return 50 + level * 30
+function Config.UpgradeCost(key: string, level: number): number
+	for _, u in Config.Upgrades do
+		if u.key == key then
+			return math.floor(u.base * u.growth ^ level)
+		end
+	end
+	return math.huge
 end
+
+-- Store. Create the items in Creator Dashboard (Monetization) and paste their IDs here.
+-- An ID of 0 shows the button as "coming soon".
+Config.Store = {
+	{ key = "luck", kind = "product", id = 0, robux = 49 },
+	{ key = "coins", kind = "product", id = 0, robux = 99 },
+	{ key = "vip", kind = "pass", id = 0, robux = 249 },
+	{ key = "bag", kind = "pass", id = 0, robux = 149 },
+}
+Config.LuckMinutes = 15
+Config.CoinPack = 5000
+
+Config.Wild = { Max = 26, Lifetime = 150, SpawnEvery = 3 }
+Config.Raid = { FirstAt = 180, Every = 360, Warning = 25, Duration = 90, LockHPPerPlayer = 60, Peck = 5, Drop = 8 }
+Config.LockSeconds = 60
+Config.LockCooldown = 90
+Config.InteractRange = 10
+Config.Pickups = { crumb = 5, hotdog = 40, suit = 15 }
 
 local S = {}
 S.en = {
-	title = "Pigeon Breakout",
-	welcomeTitle = "They took the whole flock!",
-	welcomeBody = "Pest Control trapped every pigeon in the park inside a giant cage. You're the only one who got away. Survive the city, evolve, and bust your friends out.",
-	welcomeKeys = "Fly: Space to take off / flap · A/D turn · W speed up · S slow down (pull up when fast)\nShift dive · E air drop · Q coo",
+	title = "Pigeon Empire",
+	welcomeTitle = "Build your pigeon empire!",
+	welcomeBody = "Fly around the city and recruit wild pigeons. Bring them home to your rooftop coop, where they earn coins every second. Rare pigeons hide on high rooftops. Steal from other coops, guard your own, and team up when Pest Control raids the city.",
+	welcomeKeys = "Space take off / flap · A/D turn · W/S speed · Shift dive · E interact · F air drop · Q coo",
 	play = "Let's fly!",
-	mission = "Mission %d/%d",
-	m1 = "Land on any rooftop",
-	m1tip = "Press Space to take off, keep flapping to climb, then land on a roof",
-	m2 = "Eat 10 bread crumbs",
-	m2tip = "Walk over the glowing crumbs in the park and on sidewalks",
-	m3 = "Knock a hot dog out of someone's hand and eat it",
-	m3tip = "Fly right past a person holding a hot dog",
-	m4 = "Air-drop on 3 people in suits",
-	m4tip = "Hover over a suit and press E. Eating refills your ammo",
-	m5 = "Find the captured flock",
-	m5tip = "Follow the arrow to the PEST CONTROL rooftop",
-	freeFly = "Chapter 1 complete! Free flight",
-	freeFlyTip = "Chapter 2: The Breakout (in development)",
-	hunger = "Food",
+	coins = "%s",
+	perSec = "+%s/s",
+	carry = "Carrying %d/%d",
 	stamina = "Stamina",
-	feathers = "Feathers",
-	ammo = "Drops %d",
-	level = "Lv %d",
-	levelUp = "Level up! Lv %d",
-	levelUpSub = "Pick an evolution.",
-	chapterTitle = "Chapter 1 complete!",
-	chapterBody = "You found the flock locked in a cage on the Pest Control roof. There's a huge padlock on it...\nChapter 2 is coming: steal the key, distract the guards, open the cage.",
-	keepFlying = "Keep flying",
-	tStart = "Try taking off: press Space!",
+	coop = "Coop %d/%d",
+	btnUpgrades = "Upgrades",
+	btnStore = "Store",
+	btnLock = "Lock coop",
+	btnLocked = "Locked %ds",
+	btnLockCd = "Lock in %ds",
+	close = "Close",
+	upTitle = "Upgrades",
+	up_speed = "Wing speed",
+	up_speed_d = "Max flight speed +6 per level",
+	up_wing = "Endurance",
+	up_wing_d = "Flapping costs 10% less stamina per level",
+	up_slots = "Coop space",
+	up_slots_d = "+1 pigeon slot in your coop",
+	up_carry = "Strong feet",
+	up_carry_d = "Carry one more pigeon at a time",
+	lvl = "Lv %d",
+	maxed = "MAX",
+	buy = "%s coins",
+	storeTitle = "Store",
+	store_luck = "Server Luck x2",
+	store_luck_d = "Rarer pigeons and mutations for everyone in the server for 15 minutes",
+	store_coins = "Coin bag",
+	store_coins_d = "+5,000 coins",
+	store_vip = "VIP Coop",
+	store_vip_d = "Your coop earns double coins forever",
+	store_bag = "Pigeon backpack",
+	store_bag_d = "Carry +1 pigeon forever",
+	soon = "Coming soon",
+	owned = "Owned",
+	pRecruit = "Recruit",
+	pRecruitPrice = "Recruit · %s",
+	pSteal = "Steal!",
+	pSell = "Sell · +%s",
+	pSellConfirm = "Press again to sell",
+	pPeck = "Peck the lock!",
+	tFull = "Your coop is full. Upgrade space or sell a pigeon",
+	tCarryFull = "Your feet are full. Fly home first",
 	tTired = "Too tired... land somewhere to rest",
-	tNoAmmo = "Out of ammo. Go eat something",
-	tMission = "Mission complete! Next: %s",
-	tFaint = "You fainted... woke up back in the park",
-	tPerk = "Evolved: %s",
-	tCooFlock = "Flock, assemble!",
-	path_general = "General",
-	path_fighter = "Fighter",
-	path_thief = "Thief",
-	path_leader = "Leader",
-	perk_wing = "Strong Wings",
-	perk_wing_d = "Flapping costs 35% less stamina",
-	perk_dive = "Cannonball Dive",
-	perk_dive_d = "High-speed dives knock people over. Dive speed +20%",
-	perk_thief = "Sticky Beak",
-	perk_thief_d = "Bigger pickup range, food is 50% stronger",
-	perk_sneak = "Low Profile",
-	perk_sneak_d = "Cats notice you from half the distance",
-	perk_big = "Mega Drop",
-	perk_big_d = "Bigger splash radius, +2 max ammo",
-	perk_coo = "Rally Coo",
-	perk_coo_d = "Press Q to call 3 wild pigeons to fly with you",
+	tPoor = "Not enough coins",
+	tLocked = "That coop is locked",
+	tDeposit = "%s moved into your coop!",
+	tStolenFrom = "%s is stealing your %s!",
+	tStole = "You stole a %s! Fly home fast",
+	tDropped = "You dropped the pigeon!",
+	tNoPlot = "All coops are taken in this server",
+	tSold = "Sold for %s coins",
+	tLockOn = "Coop locked for 60 seconds",
+	tUpgraded = "Upgraded!",
+	tLuck = "%s turned on Server Luck x2!",
+	tBought = "Thanks for your purchase!",
+	tRareSpawn = "A %s appeared somewhere in the city!",
+	raidWarn = "PEST CONTROL RAID in %ds",
+	raidActive = "RAID! Break the cage lock · %ds",
+	raidWin = "The flock broke free! Pigeons are returning home",
+	raidFail = "Pest Control got away with the pigeons...",
+	raidTaken = "Pest Control grabbed your %s! Break the cage to get it back",
+	luckOn = "Server Luck x2 · %s",
+	r_common = "Common",
+	r_uncommon = "Uncommon",
+	r_rare = "Rare",
+	r_epic = "Epic",
+	r_legendary = "Legendary",
+	r_mythic = "Mythic",
+	b_street = "Street Pigeon",
+	b_rock = "Rock Dove",
+	b_homer = "Racing Homer",
+	b_tumbler = "Tumbler",
+	b_fantail = "Fantail",
+	b_jacobin = "Jacobin",
+	b_pouter = "Pouter",
+	b_crowned = "Crowned Pigeon",
+	b_golden = "Golden Dove",
+	b_royal = "Royal Pigeon",
+	b_cosmic = "Cosmic Pigeon",
+	m_gold = "Gold",
+	m_neon = "Neon",
+	m_rainbow = "Rainbow",
+	btnInteract = "Grab",
+	btnDrop = "Drop",
 	btnFlap = "Flap",
 	btnDive = "Dive",
-	btnPoop = "Drop",
 	btnCoo = "Coo",
 }
 S.zh = {
-	title = "鴿子大劫獄",
-	welcomeTitle = "整群鴿子被抓走了！",
-	welcomeBody = "PEST CONTROL 把公園的鴿子全部關進了大鳥籠，只有你逃了出來。在城市裡活下去、進化變強，然後把大家救出來。",
-	welcomeKeys = "飛行：空白鍵起飛／拍翅 · A／D 轉彎 · W 加速 · S 減速（高速時拉升）\nShift 俯衝 · E 空投 · Q 咕咕",
+	title = "鴿子帝國",
+	welcomeTitle = "打造你的鴿子帝國！",
+	welcomeBody = "在城市裡飛來飛去招募野鴿，把牠們帶回你的屋頂鴿舍，牠們每秒都會幫你賺錢。稀有的鴿子常躲在高樓屋頂。偷別人的鴿子、守好自己的鴿舍；PEST CONTROL 來掃蕩時，跟大家合作打破鳥籠！",
+	welcomeKeys = "空白鍵 起飛／拍翅 · A／D 轉彎 · W／S 加減速 · Shift 俯衝 · E 互動 · F 空投 · Q 咕咕",
 	play = "起飛！",
-	mission = "任務 %d/%d",
-	m1 = "降落在任一棟大樓的屋頂",
-	m1tip = "按空白鍵起飛，連按拍翅爬升，再降落在屋頂上",
-	m2 = "吃掉 10 份麵包屑",
-	m2tip = "走過公園和人行道上發光的麵包屑",
-	m3 = "撞掉路人的熱狗，再把它吃掉",
-	m3tip = "從拿熱狗的路人身邊飛過去",
-	m4 = "在 3 個西裝上班族頭上空投",
-	m4tip = "飛到西裝族頭頂按 E；吃東西可以補彈藥",
-	m5 = "找到被抓走的鴿群",
-	m5tip = "跟著箭頭飛到 PEST CONTROL 的屋頂",
-	freeFly = "第一章完成！自由飛行中",
-	freeFlyTip = "第二章：劫獄計畫（開發中）",
-	hunger = "飽足",
+	coins = "%s",
+	perSec = "+%s/秒",
+	carry = "攜帶 %d/%d",
 	stamina = "體力",
-	feathers = "羽毛",
-	ammo = "空投 %d",
-	level = "Lv %d",
-	levelUp = "升級！Lv %d",
-	levelUpSub = "選一個進化方向。",
-	chapterTitle = "第一章完成！",
-	chapterBody = "你在 PEST CONTROL 的屋頂找到了被關起來的鴿群，籠子上掛著一把大鎖⋯⋯\n第二章即將推出：偷鑰匙、引開警衛、打開鳥籠。",
-	keepFlying = "繼續飛",
-	tStart = "先試試起飛：按空白鍵！",
+	coop = "鴿舍 %d/%d",
+	btnUpgrades = "升級",
+	btnStore = "商店",
+	btnLock = "鎖上鴿舍",
+	btnLocked = "已上鎖 %d 秒",
+	btnLockCd = "%d 秒後可上鎖",
+	close = "關閉",
+	upTitle = "升級",
+	up_speed = "翅膀速度",
+	up_speed_d = "每級最高飛行速度 +6",
+	up_wing = "耐力",
+	up_wing_d = "每級拍翅體力消耗 -10%",
+	up_slots = "鴿舍空間",
+	up_slots_d = "鴿舍多 1 個位子",
+	up_carry = "強壯雙腳",
+	up_carry_d = "一次可以多帶 1 隻鴿子",
+	lvl = "Lv %d",
+	maxed = "已滿級",
+	buy = "%s 金幣",
+	storeTitle = "商店",
+	store_luck = "全伺服器幸運 x2",
+	store_luck_d = "15 分鐘內，伺服器裡所有人遇到稀有鴿和變種的機率提高",
+	store_coins = "金幣袋",
+	store_coins_d = "+5,000 金幣",
+	store_vip = "VIP 鴿舍",
+	store_vip_d = "鴿舍收入永久雙倍",
+	store_bag = "鴿子背包",
+	store_bag_d = "永久多帶 1 隻鴿子",
+	soon = "即將推出",
+	owned = "已擁有",
+	pRecruit = "招募",
+	pRecruitPrice = "招募 · %s",
+	pSteal = "偷走！",
+	pSell = "賣掉 · +%s",
+	pSellConfirm = "再按一次確認賣掉",
+	pPeck = "啄鎖！",
+	tFull = "鴿舍滿了，升級空間或賣掉一隻",
+	tCarryFull = "腳上已經抓滿了，先飛回家",
 	tTired = "好累⋯⋯先找地方降落休息",
-	tNoAmmo = "沒彈藥了，去吃點東西",
-	tMission = "任務完成！下一個：%s",
-	tFaint = "你昏倒了⋯⋯在公園醒來",
-	tPerk = "獲得進化：%s",
-	tCooFlock = "鴿群集合！",
-	path_general = "通用",
-	path_fighter = "戰鬥鴿",
-	path_thief = "小偷鴿",
-	path_leader = "領袖鴿",
-	perk_wing = "強健翅膀",
-	perk_wing_d = "拍翅消耗的體力減少 35%",
-	perk_dive = "砲彈俯衝",
-	perk_dive_d = "高速俯衝會把人撞倒，俯衝速度 +20%",
-	perk_thief = "神偷之喙",
-	perk_thief_d = "吃東西範圍變大，食物效果 +50%",
-	perk_sneak = "低調行事",
-	perk_sneak_d = "貓咪發現你的距離減半",
-	perk_big = "超大坨",
-	perk_big_d = "空投範圍變大，彈藥上限 +2",
-	perk_coo = "咕咕號召",
-	perk_coo_d = "按 Q 召喚 3 隻野鴿跟著你飛",
+	tPoor = "金幣不夠",
+	tLocked = "這個鴿舍上鎖了",
+	tDeposit = "%s 住進你的鴿舍了！",
+	tStolenFrom = "%s 正在偷你的 %s！",
+	tStole = "你偷到一隻 %s！快飛回家",
+	tDropped = "鴿子被弄掉了！",
+	tNoPlot = "這個伺服器的鴿舍都被佔滿了",
+	tSold = "賣了 %s 金幣",
+	tLockOn = "鴿舍上鎖 60 秒",
+	tUpgraded = "升級成功！",
+	tLuck = "%s 開啟了全伺服器幸運 x2！",
+	tBought = "感謝購買！",
+	tRareSpawn = "城市某處出現了一隻 %s！",
+	raidWarn = "PEST CONTROL 掃蕩倒數 %d 秒",
+	raidActive = "掃蕩中！打破鳥籠的鎖 · %d 秒",
+	raidWin = "鴿群逃出來了！鴿子正在飛回家",
+	raidFail = "PEST CONTROL 把鴿子帶走了⋯⋯",
+	raidTaken = "PEST CONTROL 抓走了你的 %s！打破鳥籠把牠救回來",
+	luckOn = "全伺服器幸運 x2 · %s",
+	r_common = "普通",
+	r_uncommon = "少見",
+	r_rare = "稀有",
+	r_epic = "史詩",
+	r_legendary = "傳說",
+	r_mythic = "神話",
+	b_street = "街頭鴿",
+	b_rock = "岩鴿",
+	b_homer = "賽鴿",
+	b_tumbler = "翻飛鴿",
+	b_fantail = "扇尾鴿",
+	b_jacobin = "毛領鴿",
+	b_pouter = "球胸鴿",
+	b_crowned = "冠鳩",
+	b_golden = "黃金鴿",
+	b_royal = "皇家鴿",
+	b_cosmic = "宇宙鴿",
+	m_gold = "金色",
+	m_neon = "霓虹",
+	m_rainbow = "彩虹",
+	btnInteract = "抓取",
+	btnDrop = "空投",
 	btnFlap = "拍翅",
 	btnDive = "俯衝",
-	btnPoop = "空投",
 	btnCoo = "咕咕",
 }
 Config.Strings = S
@@ -187,6 +302,58 @@ function Config.T(key: string, ...: any): string
 		return string.format(s, ...)
 	end
 	return s
+end
+
+-- 1234567 -> "1.23M"
+function Config.Short(n: number): string
+	n = math.floor(n)
+	if n >= 1e9 then
+		return string.format("%.2fB", n / 1e9)
+	elseif n >= 1e6 then
+		return string.format("%.2fM", n / 1e6)
+	elseif n >= 1e4 then
+		return string.format("%.1fK", n / 1e3)
+	end
+	local s = tostring(n)
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	if out:sub(1, 1) == "," then
+		out = out:sub(2)
+	end
+	return out
+end
+
+-- Income of one pigeon record { b = breed, m = mutation key or "" }.
+function Config.Income(rec: { b: string, m: string? }): number
+	local breed = Config.Breeds[rec.b]
+	local r = Config.Rarities[breed and breed.rarity or 1]
+	local mult = 1
+	for _, mu in Config.Mutations do
+		if mu.key == rec.m then
+			mult = mu.mult
+		end
+	end
+	return r.income * mult
+end
+
+function Config.Price(rec: { b: string, m: string? }): number
+	local breed = Config.Breeds[rec.b]
+	local r = Config.Rarities[breed and breed.rarity or 1]
+	local mult = 1
+	for _, mu in Config.Mutations do
+		if mu.key == rec.m then
+			mult = mu.mult
+		end
+	end
+	return r.price * mult
+end
+
+-- Display name like "Gold Fantail".
+function Config.Name(rec: { b: string, m: string? }): string
+	local n = Config.T("b_" .. rec.b)
+	if rec.m and rec.m ~= "" then
+		n = Config.T("m_" .. rec.m) .. " " .. n
+	end
+	return n
 end
 
 return Config

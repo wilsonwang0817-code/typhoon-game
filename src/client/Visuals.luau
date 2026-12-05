@@ -1,4 +1,5 @@
--- Client-side juice: wing animation for every pigeon, floating cartoon text, feather puffs, glowing food rings.
+-- Client-side juice: jointed wing animation for every pigeon, localized name tags, rainbow mutation,
+-- floating cartoon text, feather puffs and glowing food rings.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -7,6 +8,7 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local PigeonModel = require(Shared:WaitForChild("PigeonModel"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -49,8 +51,7 @@ function Visuals.say(text: string, pos: Vector3, color: Color3?)
 	t.TextStrokeColor3 = Color3.fromRGB(20, 33, 43)
 	t.Parent = g
 	g.Parent = anchor
-	local info = TweenInfo.new(1.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(anchor, info, { Position = pos + Vector3.new(0, 4, 0) }):Play()
+	TweenService:Create(anchor, TweenInfo.new(1.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = pos + Vector3.new(0, 4, 0) }):Play()
 	TweenService:Create(t, TweenInfo.new(1.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 	Debris:AddItem(anchor, 1.4)
 end
@@ -73,32 +74,126 @@ function Visuals.puff(pos: Vector3, n: number)
 	end
 end
 
-type Anim = { last: Vector3, phase: number, wl: Weld?, wr: Weld? }
+------------------------------------------------------------------ wings
+type Joint = { w: Weld, base: CFrame }
+type Anim = { last: Vector3, phase: number, joints: { [string]: Joint }, rainbow: { BasePart }? }
 local anims: { [Model]: Anim } = {}
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
-local function wingPose(a: Anim, mode: string, flapping: boolean, diving: boolean, dt: number)
-	local L, R = PigeonModel.SHOULDER.L, PigeonModel.SHOULDER.R
-	local cl, cr
+local BASE = {
+	WingL = PigeonModel.SHOULDER.L,
+	WingR = PigeonModel.SHOULDER.R,
+	HandL = CFrame.new(-PigeonModel.ARM / 2, 0, 0.05),
+	HandR = CFrame.new(PigeonModel.ARM / 2, 0, 0.05),
+	PrimL = CFrame.new(-PigeonModel.HAND / 2, 0, 0.08),
+	PrimR = CFrame.new(PigeonModel.HAND / 2, 0, 0.08),
+}
+
+local function setup(m: Model): Anim?
+	local root = m.PrimaryPart
+	if not root then
+		return nil
+	end
+	local joints = {}
+	for name, base in BASE do
+		local w = root:FindFirstChild(name)
+		if w and w:IsA("Weld") then
+			joints[name] = { w = w, base = base }
+		end
+	end
+	local a: Anim = { last = root.Position, phase = math.random() * 6, joints = joints, rainbow = nil }
+	if m:GetAttribute("Rainbow") then
+		local parts = {}
+		for _, n in { "Body", "Head", "ArmL", "ArmR", "HandPartL", "HandPartR", "Tail" } do
+			local p = m:FindFirstChild(n)
+			if p and p:IsA("BasePart") then
+				table.insert(parts, p)
+			end
+		end
+		a.rainbow = parts
+	end
+	return a
+end
+
+-- Per-segment (yaw, roll) for the LEFT wing; the right wing mirrors it.
+-- Roll < 0 lifts the left wing tip, yaw > 0 sweeps it backwards.
+local function pose(a: Anim, mode: string, flapping: boolean, diving: boolean, bank: number, dt: number)
+	local armY, armR, handY, handR, primY, primR
 	if mode == "ground" then
-		cl = L * CFrame.Angles(0, 1.4, 0.2)
-		cr = R * CFrame.Angles(0, -1.4, -0.2)
+		armY, armR, handY, handR, primY, primR = 1.45, 0.12, 0.1, 0, 0.05, 0
 	elseif diving then
-		cl = L * CFrame.Angles(0, 0.95, -0.1)
-		cr = R * CFrame.Angles(0, -0.95, 0.1)
+		armY, armR, handY, handR, primY, primR = 0.85, 0.05, 0.55, 0, 0.35, 0.05
+	elseif flapping then
+		-- fast downstroke, slower upstroke; outer segments lag behind for a whip
+		local downstroke = math.cos(a.phase) < 0
+		a.phase += dt * 20 * (downstroke and 1.35 or 0.8)
+		local e = math.sin(a.phase)
+		local fold = math.max(0, math.cos(a.phase))
+		armY = 0.3 * fold
+		armR = -(0.25 + 0.95 * e)
+		handY = 0.55 * fold
+		handR = -0.45 * math.sin(a.phase - 0.7)
+		primY = 0.25 * fold
+		primR = -0.55 * math.sin(a.phase - 1.3)
 	else
-		a.phase += dt * (flapping and 22 or 3)
-		local amp = flapping and math.sin(a.phase) * 1.05 or (0.1 + math.sin(a.phase) * 0.06)
-		cl = L * CFrame.Angles(0, 0, -amp)
-		cr = R * CFrame.Angles(0, 0, amp)
+		-- glide: slight dihedral, tips curl, gentle breathing + react to banking
+		a.phase += dt * 3
+		local b = math.sin(a.phase) * 0.04
+		armY, armR, handY, handR, primY, primR = 0.05, -0.1 + b, 0.02, -0.04, 0.0, 0.12 + b
+		armR -= bank * 0.15
 	end
-	if a.wl then
-		a.wl.C0 = (a.wl.C0 :: CFrame):Lerp(cl, math.min(1, dt * 18))
+	local k = math.min(1, dt * 16)
+	local function apply(name: string, yaw: number, roll: number)
+		local j = a.joints[name]
+		if j then
+			j.w.C0 = j.w.C0:Lerp(j.base * CFrame.Angles(0, yaw, roll), k)
+		end
 	end
-	if a.wr then
-		a.wr.C0 = (a.wr.C0 :: CFrame):Lerp(cr, math.min(1, dt * 18))
+	apply("WingL", armY, armR)
+	apply("HandL", handY, handR)
+	apply("PrimL", primY, primR)
+	apply("WingR", -armY, -armR + (mode == "air" and not flapping and not diving and bank * 0.3 or 0))
+	apply("HandR", -handY, -handR)
+	apply("PrimR", -primY, -primR)
+end
+
+------------------------------------------------------------------ name tags
+local function localizeTag(g: BillboardGui)
+	if g:GetAttribute("Done") then
+		return
 	end
+	local b = g:GetAttribute("Breed")
+	if typeof(b) ~= "string" or not Config.Breeds[b] then
+		return
+	end
+	local m = g:GetAttribute("Mutation")
+	local rec = { b = b, m = if typeof(m) == "string" then m else "" }
+	local rar = Config.Rarities[Config.Breeds[b].rarity]
+	local rl = g:FindFirstChild("Rarity")
+	local nl = g:FindFirstChild("Name")
+	local il = g:FindFirstChild("Info")
+	if rl and rl:IsA("TextLabel") then
+		rl.Text = Config.T("r_" .. rar.key)
+	end
+	if nl and nl:IsA("TextLabel") then
+		nl.Text = Config.Name(rec)
+	end
+	if il and il:IsA("TextLabel") then
+		local line = g:GetAttribute("Line2")
+		local text = ""
+		if typeof(line) == "string" then
+			local kind, num = string.match(line, "^(%a):(%d+)")
+			local n = tonumber(num) or 0
+			if kind == "p" then
+				text = n == 0 and Config.T("pRecruit") or ("$" .. Config.Short(n))
+			elseif kind == "i" then
+				text = Config.T("perSec", Config.Short(n))
+			end
+		end
+		il.Text = text
+	end
+	g:SetAttribute("Done", true)
 end
 
 function Visuals.start(Flight)
@@ -110,6 +205,7 @@ function Visuals.start(Flight)
 		if dt <= 0 then
 			return
 		end
+		local hue = (os.clock() * 0.25) % 1
 		for _, m in CollectionService:GetTagged("Pigeon") do
 			if not m:IsA("Model") or not m:IsDescendantOf(workspace) or not m.PrimaryPart then
 				continue
@@ -117,27 +213,34 @@ function Visuals.start(Flight)
 			local root = m.PrimaryPart :: BasePart
 			local a = anims[m]
 			if not a then
-				local wl = root:FindFirstChild("WingL")
-				local wr = root:FindFirstChild("WingR")
-				a = {
-					last = root.Position,
-					phase = math.random() * 6,
-					wl = wl and wl:IsA("Weld") and wl or nil,
-					wr = wr and wr:IsA("Weld") and wr or nil,
-				}
+				a = setup(m)
+				if not a then
+					continue
+				end
 				anims[m] = a
+				local tag = root:FindFirstChild("Tag")
+				if tag and tag:IsA("BillboardGui") then
+					localizeTag(tag)
+				end
 			end
 			local pos = root.Position
 			local vel = (pos - a.last) / dt
 			a.last = pos
 			if m == player.Character then
 				local s = Flight.state
-				wingPose(a, s.mode, s.flapA > 0 or (s.mode == "air" and s.vy > 6), s.dive, dt)
+				pose(a, s.mode, s.flapA > 0 or (s.mode == "air" and s.vy > 6), s.dive, s.bank, dt)
+			elseif m.Name == "Carried" then
+				pose(a, "air", true, false, 0, dt * 0.8)
 			else
 				local hit = workspace:Raycast(pos, Vector3.new(0, -2.6, 0), rayParams)
 				local horiz = Vector3.new(vel.X, 0, vel.Z).Magnitude
-				local mode = (hit and horiz < 30 and math.abs(vel.Y) < 4) and "ground" or "air"
-				wingPose(a, mode, vel.Y > 3 or (mode == "air" and horiz < 26), vel.Y < -25, dt)
+				local mode = (root.Anchored or (hit and horiz < 30 and math.abs(vel.Y) < 4)) and "ground" or "air"
+				pose(a, mode, vel.Y > 3 or (mode == "air" and horiz < 26), vel.Y < -25, 0, dt)
+			end
+			if a.rainbow then
+				for i, p in a.rainbow do
+					p.Color = Color3.fromHSV((hue + i * 0.08) % 1, 0.65, 1)
+				end
 			end
 		end
 		for m in anims do

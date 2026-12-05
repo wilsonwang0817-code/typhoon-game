@@ -1,5 +1,5 @@
 {
-  "name": "PigeonBreakout",
+  "name": "PigeonEmpire",
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
@@ -17,7 +17,16 @@
         "Coo": {
           "$className": "RemoteEvent"
         },
-        "ChoosePerk": {
+        "Interact": {
+          "$className": "RemoteEvent"
+        },
+        "Upgrade": {
+          "$className": "RemoteEvent"
+        },
+        "Lock": {
+          "$className": "RemoteEvent"
+        },
+        "Buy": {
           "$className": "RemoteEvent"
         },
         "Say": {

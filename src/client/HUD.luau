@@ -1,5 +1,5 @@
--- On-screen UI built in code: mission card, stats, objective arrow, toasts,
--- welcome / evolution / chapter dialogs and a virtual joystick for touch screens.
+-- On-screen UI built in code. Everything uses automatic sizing + list layouts and one UIScale,
+-- so text never overflows fixed boxes on any screen size or language.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -18,6 +18,7 @@ local INK = Color3.fromRGB(20, 33, 43)
 local TAXI = Color3.fromRGB(255, 204, 26)
 local PAPER = Color3.fromRGB(255, 255, 255)
 local MUTE = Color3.fromRGB(75, 94, 107)
+local GREEN = Color3.fromRGB(70, 190, 100)
 
 local function new(class: string, props: { [string]: any }, parent: Instance?): any
 	local o = Instance.new(class)
@@ -30,213 +31,349 @@ local function new(class: string, props: { [string]: any }, parent: Instance?): 
 	return o
 end
 
-local function panel(parent: Instance, props: { [string]: any }): Frame
-	local f = new("Frame", props, parent)
-	f.BackgroundColor3 = PAPER
-	f.BackgroundTransparency = 0.06
-	new("UICorner", { CornerRadius = UDim.new(0, 12) }, f)
-	new("UIStroke", { Color = INK, Thickness = 2 }, f)
-	return f
+local function corner(p: Instance, r: number)
+	new("UICorner", { CornerRadius = UDim.new(0, r) }, p)
 end
 
-local function label(parent: Instance, props: { [string]: any }): TextLabel
+local function stroke(p: Instance)
+	new("UIStroke", { Color = INK, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, p)
+end
+
+local function padding(p: Instance, x: number, y: number)
+	new("UIPadding", { PaddingLeft = UDim.new(0, x), PaddingRight = UDim.new(0, x), PaddingTop = UDim.new(0, y), PaddingBottom = UDim.new(0, y) }, p)
+end
+
+local function vlist(p: Instance, gap: number, align: Enum.HorizontalAlignment?)
+	new("UIListLayout", { Padding = UDim.new(0, gap), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = align or Enum.HorizontalAlignment.Left }, p)
+end
+
+local function hlist(p: Instance, gap: number)
+	new("UIListLayout", { Padding = UDim.new(0, gap), SortOrder = Enum.SortOrder.LayoutOrder, FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center }, p)
+end
+
+-- Text that sizes itself. width = nil -> grows horizontally, otherwise wraps inside that width.
+local function text(parent: Instance, props: { [string]: any }, width: UDim?): TextLabel
 	local t = new("TextLabel", {
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamBold,
+		TextSize = 16,
 		TextColor3 = INK,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Center,
 	}, parent)
+	if width then
+		t.Size = UDim2.new(width, UDim.new(0, 0))
+		t.AutomaticSize = Enum.AutomaticSize.Y
+		t.TextWrapped = true
+	else
+		t.Size = UDim2.fromOffset(0, 0)
+		t.AutomaticSize = Enum.AutomaticSize.XY
+	end
 	for k, v in props do
 		(t :: any)[k] = v
 	end
 	return t
 end
 
-local function bar(parent: Instance, y: number, name: string, color: Color3): Frame
-	label(parent, { Text = name, Size = UDim2.new(0, 70, 0, 16), Position = UDim2.fromOffset(10, y), TextSize = 13 })
-	local back = new("Frame", { Size = UDim2.new(1, -92, 0, 10), Position = UDim2.fromOffset(82, y + 3), BackgroundColor3 = Color3.fromRGB(219, 228, 234), BorderSizePixel = 0 }, parent)
-	new("UICorner", { CornerRadius = UDim.new(1, 0) }, back)
-	local fill = new("Frame", { Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = color, BorderSizePixel = 0 }, back)
-	new("UICorner", { CornerRadius = UDim.new(1, 0) }, fill)
-	return fill
+local function card(parent: Instance, props: { [string]: any }): Frame
+	local f = new("Frame", { BackgroundColor3 = PAPER, BackgroundTransparency = 0.04, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0) }, parent)
+	for k, v in props do
+		(f :: any)[k] = v
+	end
+	corner(f, 14)
+	stroke(f)
+	return f
 end
 
-local function button(parent: Instance, text: string, primary: boolean): TextButton
+local function button(parent: Instance, label: string, color: Color3, minW: number): TextButton
 	local b = new("TextButton", {
-		Text = text,
+		Text = label,
 		Font = Enum.Font.GothamBold,
-		TextSize = 18,
+		TextSize = 17,
 		TextColor3 = INK,
-		BackgroundColor3 = primary and TAXI or PAPER,
+		BackgroundColor3 = color,
 		AutoButtonColor = true,
-		Size = UDim2.new(0, 180, 0, 46),
+		Size = UDim2.fromOffset(minW, 44),
+		AutomaticSize = Enum.AutomaticSize.X,
 	}, parent)
-	new("UICorner", { CornerRadius = UDim.new(0, 12) }, b)
-	new("UIStroke", { Color = INK, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	corner(b, 12)
+	stroke(b)
+	padding(b, 14, 0)
 	return b
 end
 
+local function barFrame(parent: Instance, width: number, color: Color3): (Frame, Frame)
+	local back = new("Frame", { Size = UDim2.fromOffset(width, 10), BackgroundColor3 = Color3.fromRGB(219, 228, 234), BorderSizePixel = 0 }, parent)
+	corner(back, 5)
+	local fill = new("Frame", { Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = color, BorderSizePixel = 0 }, back)
+	corner(fill, 5)
+	return back, fill
+end
+
 local function translateArg(a: any): any
-	if typeof(a) == "string" and Config.Strings.en[a] then
+	if typeof(a) == "table" and a.b then
+		return Config.Name(a)
+	elseif typeof(a) == "string" and Config.Strings.en[a] then
 		return Config.T(a)
 	end
 	return a
 end
 
-function HUD.start(Flight)
-	local gui = new("ScreenGui", { Name = "PigeonHUD", ResetOnSpawn = false, IgnoreGuiInset = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
-	local small = camera.ViewportSize.X < 700
+local function num(key: string): number
+	local v = player:GetAttribute(key)
+	return if typeof(v) == "number" then v else 0
+end
 
-	-- mission card
-	local mis = panel(gui, { Size = UDim2.new(0, small and 220 or 330, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.fromOffset(12, 12) })
-	new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, mis)
-	new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, mis)
-	local misTitle = label(mis, { Font = Enum.Font.FredokaOne, TextSize = 20, Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 1 })
-	local misText = label(mis, { TextSize = 15, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 2 })
-	local misTip = label(mis, { TextSize = 12, Font = Enum.Font.Gotham, TextColor3 = MUTE, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 3, Visible = not small })
+function HUD.start(Flight, Interact)
+	local gui = new("ScreenGui", { Name = "PigeonHUD", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
+	-- one UIScale per top-level element so every element keeps its screen anchor
+	local uiScale = 1
+	local scalers: { UIScale } = {}
+	local function computeScale(): number
+		local v = camera.ViewportSize
+		return math.clamp(math.min(v.X / 1150, v.Y / 680), 0.6, 1.15)
+	end
+	uiScale = computeScale()
+	local function addScale(obj: Instance)
+		table.insert(scalers, new("UIScale", { Scale = uiScale }, obj))
+	end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		uiScale = computeScale()
+		for _, u in scalers do
+			u.Scale = uiScale
+		end
+	end)
 
-	-- stats
-	local stats = panel(gui, { Size = UDim2.new(0, small and 190 or 240, 0, 104), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12) })
-	local fH = bar(stats, 8, Config.T("hunger"), TAXI)
-	local fS = bar(stats, 28, Config.T("stamina"), Color3.fromRGB(79, 179, 232))
-	local feathers = label(stats, { TextSize = 13, Size = UDim2.new(0.6, 0, 0, 16), Position = UDim2.fromOffset(10, 50) })
-	local ammo = label(stats, { TextSize = 13, Size = UDim2.new(0.4, -10, 0, 16), Position = UDim2.new(0.6, 0, 0, 50), TextXAlignment = Enum.TextXAlignment.Right })
-	local lvLabel = label(stats, { TextSize = 13, Size = UDim2.new(0, 70, 0, 16), Position = UDim2.fromOffset(10, 74) })
-	local xpBack = new("Frame", { Size = UDim2.new(1, -92, 0, 10), Position = UDim2.fromOffset(82, 77), BackgroundColor3 = Color3.fromRGB(219, 228, 234), BorderSizePixel = 0 }, stats)
-	new("UICorner", { CornerRadius = UDim.new(1, 0) }, xpBack)
-	local fX = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(138, 107, 255), BorderSizePixel = 0 }, xpBack)
-	new("UICorner", { CornerRadius = UDim.new(1, 0) }, fX)
+	-- top centre: coins + income, raid / luck banners underneath
+	local top = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY }, gui)
+	vlist(top, 6, Enum.HorizontalAlignment.Center)
+	addScale(top)
+	local coinPill = card(top, { LayoutOrder = 1 })
+	padding(coinPill, 14, 6)
+	hlist(coinPill, 10)
+	local coinIcon = new("TextLabel", { Size = UDim2.fromOffset(30, 30), BackgroundColor3 = TAXI, Text = "$", Font = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = INK, LayoutOrder = 1 }, coinPill)
+	corner(coinIcon, 15)
+	stroke(coinIcon)
+	local coinText = text(coinPill, { Font = Enum.Font.FredokaOne, TextSize = 28, LayoutOrder = 2 })
+	local incomeText = text(coinPill, { TextSize = 16, TextColor3 = GREEN, LayoutOrder = 3 })
 
-	-- objective arrow
-	local arrow = new("Frame", { Size = UDim2.fromOffset(70, 70), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), BackgroundTransparency = 1, Visible = false }, gui)
-	local arrowGlyph = label(arrow, { Text = "▲", Font = Enum.Font.GothamBlack, TextSize = 46, TextColor3 = TAXI, TextStrokeTransparency = 0, TextStrokeColor3 = INK, Size = UDim2.fromOffset(70, 50), TextXAlignment = Enum.TextXAlignment.Center })
-	local arrowDist = label(arrow, { TextSize = 13, Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 50), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = PAPER, TextStrokeTransparency = 0.2 })
+	local raidCard = card(top, { LayoutOrder = 2, BackgroundColor3 = Color3.fromRGB(255, 236, 230), Visible = false })
+	padding(raidCard, 14, 8)
+	vlist(raidCard, 6, Enum.HorizontalAlignment.Center)
+	local raidText = text(raidCard, { TextSize = 17, TextColor3 = Color3.fromRGB(170, 40, 20), LayoutOrder = 1 })
+	local _, raidFill = barFrame(raidCard, 260, Color3.fromRGB(255, 107, 61))
+	local raidBar = raidFill.Parent :: Frame
+	raidBar.LayoutOrder = 2
+
+	local luckCard = card(top, { LayoutOrder = 3, BackgroundColor3 = Color3.fromRGB(236, 255, 236), Visible = false })
+	padding(luckCard, 12, 6)
+	local luckText = text(luckCard, { TextSize = 15, TextColor3 = Color3.fromRGB(30, 120, 50) })
+
+	-- top right: status
+	local status = card(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10) })
+	padding(status, 12, 10)
+	vlist(status, 6)
+	addScale(status)
+	local staRow = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = 1 }, status)
+	hlist(staRow, 8)
+	text(staRow, { Text = Config.T("stamina"), TextSize = 14, LayoutOrder = 1 })
+	local staBack, staFill = barFrame(staRow, 120, Color3.fromRGB(79, 179, 232))
+	staBack.LayoutOrder = 2
+	local carryText = text(status, { TextSize = 15, LayoutOrder = 2 })
+	local coopText = text(status, { TextSize = 15, LayoutOrder = 3, TextColor3 = MUTE })
+
+	-- left: menu buttons
+	local menu = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.45, 0), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY }, gui)
+	vlist(menu, 8)
+	addScale(menu)
+	local bUp = button(menu, Config.T("btnUpgrades"), TAXI, 150)
+	bUp.LayoutOrder = 1
+	local bStore = button(menu, Config.T("btnStore"), Color3.fromRGB(140, 230, 150), 150)
+	bStore.LayoutOrder = 2
+	local bLock = button(menu, Config.T("btnLock"), Color3.fromRGB(150, 205, 255), 150)
+	bLock.LayoutOrder = 3
+
+	-- objective arrow (home when carrying, cage during a raid)
+	local arrow = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(80, 70), Visible = false }, gui)
+	addScale(arrow)
+	local arrowGlyph = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromOffset(80, 50), Text = "▲", Font = Enum.Font.GothamBlack, TextSize = 44, TextColor3 = TAXI, TextStrokeTransparency = 0, TextStrokeColor3 = INK }, arrow)
+	local arrowText = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 50), Size = UDim2.fromOffset(80, 18), Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = PAPER, TextStrokeTransparency = 0.2 }, arrow)
 
 	-- toast
 	local toast = new("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -18),
+		Position = UDim2.new(0.5, 0, 1, -24),
 		Size = UDim2.fromOffset(0, 40),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = INK,
 		TextColor3 = PAPER,
 		Font = Enum.Font.GothamBold,
-		TextSize = 16,
+		TextSize = 17,
 		Visible = false,
 	}, gui)
-	new("UICorner", { CornerRadius = UDim.new(0, 12) }, toast)
-	new("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16) }, toast)
+	corner(toast, 12)
+	padding(toast, 18, 0)
+	addScale(toast)
 	local toastUntil = 0
-	local function showToast(text: string, secs: number?)
-		toast.Text = text
+	local function showToast(msg: string, secs: number?)
+		toast.Text = msg
 		toast.Visible = true
-		toastUntil = os.clock() + (secs or 2.8)
+		toastUntil = os.clock() + (secs or 3)
 	end
-	Flight.toast = function(key: string)
-		showToast(Config.T(key), 1.6)
+	Flight.toast = function(k: string)
+		showToast(Config.T(k), 1.6)
 	end
 	local toastRemote = Remotes:WaitForChild("Toast") :: RemoteEvent
-	toastRemote.OnClientEvent:Connect(function(key: string, ...)
+	toastRemote.OnClientEvent:Connect(function(k: string, ...)
 		local args = table.pack(...)
 		for i = 1, args.n do
 			args[i] = translateArg(args[i])
 		end
-		showToast(Config.T(key, table.unpack(args, 1, args.n)), 3)
+		showToast(Config.T(k, table.unpack(args, 1, args.n)), 3.2)
 	end)
 
-	-- modal dialog
-	local shade = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.5, Visible = false, ZIndex = 10 }, gui)
-	local card = panel(shade, { Size = UDim2.new(0, math.min(620, camera.ViewportSize.X - 40), 0, 0), AutomaticSize = Enum.AutomaticSize.Y, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 11 })
-	new("UIPadding", { PaddingTop = UDim.new(0, 16), PaddingBottom = UDim.new(0, 16), PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, card)
-	new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, card)
-	local function openModal(title: string, body: string?, build: (Frame) -> ())
-		for _, c in card:GetChildren() do
+	-- modal
+	local shade = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.45, Visible = false, ZIndex = 20 }, gui)
+	local modal = card(shade, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.fromOffset(560, 0), ZIndex = 21 })
+	padding(modal, 20, 18)
+	vlist(modal, 12)
+	addScale(modal)
+	local refreshModal: (() -> ())? = nil
+	local function clearModal()
+		for _, c in modal:GetChildren() do
 			if c:IsA("GuiObject") then
 				c:Destroy()
 			end
 		end
-		label(card, { Text = title, Font = Enum.Font.FredokaOne, TextSize = 30, Size = UDim2.new(1, 0, 0, 34), LayoutOrder = 1, ZIndex = 12 })
-		if body then
-			label(card, { Text = body, Font = Enum.Font.Gotham, TextSize = 16, TextColor3 = MUTE, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 2, ZIndex = 12 })
-		end
-		local row = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 3, ZIndex = 12 }, card)
-		build(row)
-		shade.Visible = true
 	end
 	local function closeModal()
 		shade.Visible = false
+		refreshModal = nil
+	end
+	local function openModal(title: string, body: string?, build: ((Frame) -> ())?, refresh: (() -> ())?)
+		clearModal()
+		text(modal, { Text = title, Font = Enum.Font.FredokaOne, TextSize = 30, LayoutOrder = 1, ZIndex = 22 }, UDim.new(1, 0))
+		if body then
+			text(modal, { Text = body, Font = Enum.Font.Gotham, TextSize = 16, TextColor3 = MUTE, LayoutOrder = 2, ZIndex = 22, TextYAlignment = Enum.TextYAlignment.Top }, UDim.new(1, 0))
+		end
+		local area = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 3, ZIndex = 22 }, modal)
+		vlist(area, 10)
+		if build then
+			build(area)
+		end
+		local close = button(modal, Config.T("close"), PAPER, 120)
+		close.LayoutOrder = 4
+		close.ZIndex = 23
+		close.Activated:Connect(closeModal)
+		refreshModal = refresh
+		shade.Visible = true
 	end
 
-	openModal(Config.T("welcomeTitle"), Config.T("welcomeBody") .. "\n\n" .. Config.T("welcomeKeys"), function(row)
-		local b = button(row, Config.T("play"), true)
-		b.ZIndex = 13
-		b.Activated:Connect(function()
-			closeModal()
-			showToast(Config.T("tStart"), 3)
-		end)
-	end)
+	-- a row: title + description on the left, action button on the right
+	local function row(area: Frame, order: number, title: string, desc: string): (Frame, TextButton)
+		local r = new("Frame", { BackgroundColor3 = Color3.fromRGB(244, 247, 250), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = order, ZIndex = 22 }, area)
+		corner(r, 10)
+		padding(r, 12, 10)
+		local left = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -170, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 22 }, r)
+		vlist(left, 2)
+		text(left, { Text = title, TextSize = 17, LayoutOrder = 1, ZIndex = 23 }, UDim.new(1, 0))
+		text(left, { Text = desc, Font = Enum.Font.Gotham, TextSize = 14, TextColor3 = MUTE, LayoutOrder = 2, ZIndex = 23 }, UDim.new(1, 0))
+		local b = new("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(160, 50), Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = INK, BackgroundColor3 = TAXI, ZIndex = 23, TextWrapped = true }, r)
+		corner(b, 10)
+		stroke(b)
+		return r, b
+	end
 
-	local function showPerks()
-		local choices = player:GetAttribute("PerkChoices") or ""
-		if choices == "" then
-			return
-		end
-		openModal(Config.T("levelUp", player:GetAttribute("Level") or 1), Config.T("levelUpSub"), function(row)
-			new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -8, 0, 130), CellPadding = UDim2.fromOffset(8, 8) }, row)
-			for _, k in string.split(choices, ",") do
-				local info
-				for _, p in Config.Perks do
-					if p.k == k then
-						info = p
+	local function openUpgrades()
+		local buttons: { [string]: TextButton } = {}
+		local function refresh()
+			for _, u in Config.Upgrades do
+				local lv = num("Up_" .. u.key)
+				local b = buttons[u.key]
+				if b then
+					if lv >= u.max then
+						b.Text = Config.T("maxed") .. "\n" .. Config.T("lvl", lv)
+						b.BackgroundColor3 = Color3.fromRGB(220, 225, 230)
+					else
+						local cost = Config.UpgradeCost(u.key, lv)
+						b.Text = Config.T("buy", Config.Short(cost)) .. "\n" .. Config.T("lvl", lv) .. " / " .. u.max
+						b.BackgroundColor3 = num("Coins") >= cost and TAXI or Color3.fromRGB(255, 190, 180)
 					end
 				end
-				if not info then
-					continue
-				end
-				local b = button(row, "", false)
-				b.ZIndex = 13
-				b.AutomaticSize = Enum.AutomaticSize.None
-				new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 8) }, b)
-				local tag = label(b, { Text = " " .. Config.T("path_" .. info.path) .. " ", TextSize = 12, TextColor3 = PAPER, BackgroundTransparency = 0, BackgroundColor3 = Config.PathColor[info.path], Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 14 })
-				new("UICorner", { CornerRadius = UDim.new(0, 6) }, tag)
-				label(b, { Text = Config.T("perk_" .. k), TextSize = 17, Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 22), ZIndex = 14 })
-				label(b, { Text = Config.T("perk_" .. k .. "_d"), Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = MUTE, Position = UDim2.fromOffset(0, 48), Size = UDim2.new(1, 0, 0, 70), TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 14 })
+			end
+		end
+		openModal(Config.T("upTitle"), nil, function(area)
+			for i, u in Config.Upgrades do
+				local _, b = row(area, i, Config.T("up_" .. u.key), Config.T("up_" .. u.key .. "_d"))
+				buttons[u.key] = b
 				b.Activated:Connect(function()
-					local perkRemote = Remotes:WaitForChild("ChoosePerk") :: RemoteEvent
-					perkRemote:FireServer(k)
-					closeModal()
+					local remote = Remotes:WaitForChild("Upgrade") :: RemoteEvent
+					remote:FireServer(u.key)
 				end)
 			end
-		end)
+		end, refresh)
+		refresh()
 	end
-	player:GetAttributeChangedSignal("PerkChoices"):Connect(showPerks)
-	player:GetAttributeChangedSignal("Chapter1"):Connect(function()
-		if player:GetAttribute("Chapter1") == true then
-			openModal(Config.T("chapterTitle"), Config.T("chapterBody"), function(row)
-				local b = button(row, Config.T("keepFlying"), true)
-				b.ZIndex = 13
-				b.Activated:Connect(closeModal)
-			end)
+
+	local function openStore()
+		local buttons: { [string]: TextButton } = {}
+		local function refresh()
+			for _, it in Config.Store do
+				local b = buttons[it.key]
+				if b then
+					local ownedAttr = it.key == "vip" and "VIP" or (it.key == "bag" and "Bag" or nil)
+					if ownedAttr and player:GetAttribute(ownedAttr) then
+						b.Text = Config.T("owned")
+						b.BackgroundColor3 = Color3.fromRGB(220, 225, 230)
+					elseif it.id == 0 then
+						b.Text = Config.T("soon")
+						b.BackgroundColor3 = Color3.fromRGB(230, 232, 236)
+					else
+						b.Text = "R$ " .. it.robux
+						b.BackgroundColor3 = Color3.fromRGB(140, 230, 150)
+					end
+				end
+			end
 		end
+		openModal(Config.T("storeTitle"), nil, function(area)
+			for i, it in Config.Store do
+				local _, b = row(area, i, Config.T("store_" .. it.key), Config.T("store_" .. it.key .. "_d"))
+				buttons[it.key] = b
+				b.Activated:Connect(function()
+					local remote = Remotes:WaitForChild("Buy") :: RemoteEvent
+					remote:FireServer(it.key)
+				end)
+			end
+		end, refresh)
+		refresh()
+	end
+
+	bUp.Activated:Connect(openUpgrades)
+	bStore.Activated:Connect(openStore)
+	bLock.Activated:Connect(function()
+		local remote = Remotes:WaitForChild("Lock") :: RemoteEvent
+		remote:FireServer()
 	end)
+
+	openModal(Config.T("welcomeTitle"), Config.T("welcomeBody") .. "\n\n" .. Config.T("welcomeKeys"), nil, nil)
 
 	-- touch joystick
 	if UserInputService.TouchEnabled then
 		local pad = new("Frame", { Size = UDim2.fromOffset(150, 150), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -24), BackgroundColor3 = PAPER, BackgroundTransparency = 0.5 }, gui)
-		new("UICorner", { CornerRadius = UDim.new(1, 0) }, pad)
-		new("UIStroke", { Color = INK, Thickness = 2 }, pad)
+		corner(pad, 75)
+		stroke(pad)
+		addScale(pad)
 		local knob = new("Frame", { Size = UDim2.fromOffset(60, 60), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = TAXI }, pad)
-		new("UICorner", { CornerRadius = UDim.new(1, 0) }, knob)
+		corner(knob, 30)
 		local active: InputObject? = nil
 		local function update(input: InputObject)
 			local c = pad.AbsolutePosition + pad.AbsoluteSize / 2
 			local d = Vector2.new(input.Position.X, input.Position.Y) - c
-			local m = 60
+			local m = 60 * uiScale
 			if d.Magnitude > m then
 				d = d.Unit * m
 			end
-			knob.Position = UDim2.new(0.5, d.X, 0.5, d.Y)
+			knob.Position = UDim2.new(0.5, d.X / uiScale, 0.5, d.Y / uiScale)
 			Flight.touchMove = Vector2.new(d.X / m, -d.Y / m)
 		end
 		pad.InputBegan:Connect(function(input)
@@ -259,92 +396,94 @@ function HUD.start(Flight)
 		end)
 	end
 
-	-- objective target for the arrow
-	local function nearest(list: { Instance }, filter: (Instance) -> boolean, from: Vector3): Vector3?
-		local best, bd = nil, math.huge
-		for _, m in list do
-			if m:IsA("Model") and m.PrimaryPart and filter(m) then
-				local p = m.PrimaryPart.Position
-				local d = (p - from).Magnitude
-				if d < bd then
-					bd = d
-					best = p
+	local acc = 0
+	RunService.RenderStepped:Connect(function(dt)
+		local s = Flight.state
+		Interact.update(s.ready and s.pos or nil)
+		staFill.Size = UDim2.fromScale(math.clamp(s.sta / 100, 0, 1), 1)
+		acc += dt
+		if acc < 0.1 then
+			return
+		end
+		acc = 0
+		local t = workspace:GetServerTimeNow()
+		coinText.Text = Config.Short(num("Coins"))
+		incomeText.Text = Config.T("perSec", Config.Short(num("Income")))
+		local cap = Config.BaseCarry + num("Up_carry") + (player:GetAttribute("Bag") and 1 or 0)
+		carryText.Text = Config.T("carry", num("CarryCount"), cap)
+		local plot = player:GetAttribute("Plot")
+		local filled = 0
+		local birds = workspace:FindFirstChild("CoopBirds")
+		if birds then
+			for _, m in birds:GetChildren() do
+				if m:GetAttribute("Owner") == player.UserId then
+					filled += 1
 				end
 			end
 		end
-		return best
-	end
-	local function target(idx: number, from: Vector3): Vector3?
-		local food = workspace:FindFirstChild("Food")
-		local npcs = workspace:FindFirstChild("NPCs")
-		if idx == 2 and food then
-			return nearest(food:GetChildren(), function(m)
-				return m:GetAttribute("Kind") == "crumb"
-			end, from)
-		elseif idx == 3 then
-			local t = food and nearest(food:GetChildren(), function(m)
-				return m:GetAttribute("Kind") == "hotdog"
-			end, from)
-			if not t and npcs then
-				t = nearest(npcs:GetChildren(), function(m)
-					return m:GetAttribute("HasDog") == true
-				end, from)
-			end
-			return t
-		elseif idx == 4 and npcs then
-			return nearest(npcs:GetChildren(), function(m)
-				return m:GetAttribute("Kind") == "suit"
-			end, from)
-		elseif idx == 5 then
-			return Layout.CAGE
-		end
-		return nil
-	end
+		coopText.Text = Config.T("coop", filled, math.min(Config.MaxSlots, Config.BaseSlots + num("Up_slots")))
 
-	local lastHtml = ""
-	RunService.RenderStepped:Connect(function()
-		local s = Flight.state
-		fH.Size = UDim2.fromScale(math.clamp((player:GetAttribute("Hunger") or 0) / 100, 0, 1), 1)
-		fH.BackgroundColor3 = (player:GetAttribute("Hunger") or 0) > 30 and TAXI or Color3.fromRGB(255, 107, 61)
-		fS.Size = UDim2.fromScale(math.clamp(s.sta / 100, 0, 1), 1)
-		local f = player:GetAttribute("Feathers") or 3
-		feathers.Text = Config.T("feathers") .. " " .. string.rep("●", math.max(0, f)) .. string.rep("○", math.max(0, Config.MaxFeathers - f))
-		ammo.Text = Config.T("ammo", player:GetAttribute("Ammo") or 0)
-		local lv = player:GetAttribute("Level") or 1
-		lvLabel.Text = Config.T("level", lv)
-		fX.Size = UDim2.fromScale(math.clamp((player:GetAttribute("XP") or 0) / Config.XPNeed(lv), 0, 1), 1)
-
-		local idx = player:GetAttribute("Mission") or 1
-		local m = Config.Missions[idx]
-		local html
-		if m then
-			local prog = m.n and string.format("  (%d/%d)", math.min(player:GetAttribute(m.key) or 0, m.n), m.n) or ""
-			html = Config.T("mission", idx, #Config.Missions) .. "|" .. Config.T("m" .. idx) .. prog .. "|" .. Config.T("m" .. idx .. "tip")
+		-- lock button state
+		local lockedUntil, lockReady = num("LockedUntil"), num("LockReady")
+		if lockedUntil > t then
+			bLock.Text = Config.T("btnLocked", math.ceil(lockedUntil - t))
+		elseif lockReady > t then
+			bLock.Text = Config.T("btnLockCd", math.ceil(lockReady - t))
 		else
-			html = Config.T("freeFly") .. "||" .. Config.T("freeFlyTip")
-		end
-		if html ~= lastHtml then
-			lastHtml = html
-			local parts = string.split(html, "|")
-			misTitle.Text = parts[1]
-			misText.Text = parts[2]
-			misTip.Text = parts[3] or ""
+			bLock.Text = Config.T("btnLock")
 		end
 
-		local tg = s.ready and target(idx, s.pos) or nil
-		if tg then
-			local d = tg - camera.CFrame.Position
-			local lookFlat = Vector3.new(camera.CFrame.LookVector.X, 0, camera.CFrame.LookVector.Z)
-			if lookFlat.Magnitude > 1e-3 then
-				lookFlat = lookFlat.Unit
-				local right = Vector3.new(camera.CFrame.RightVector.X, 0, camera.CFrame.RightVector.Z).Unit
-				local ang = math.atan2(d:Dot(right), d:Dot(lookFlat))
-				arrowGlyph.Rotation = math.deg(ang)
-				arrowDist.Text = string.format("%d m", math.floor((tg - s.pos).Magnitude / 3))
+		-- raid banner
+		local rs = workspace:GetAttribute("RaidState")
+		local ends = workspace:GetAttribute("RaidEndsAt")
+		local left = math.max(0, math.ceil((if typeof(ends) == "number" then ends else t) - t))
+		if rs == "warning" then
+			raidCard.Visible = true
+			raidBar.Visible = false
+			raidText.Text = Config.T("raidWarn", left)
+		elseif rs == "active" then
+			raidCard.Visible = true
+			raidBar.Visible = true
+			raidText.Text = Config.T("raidActive", left)
+			local hp = workspace:GetAttribute("LockHP")
+			local mx = workspace:GetAttribute("LockMax")
+			if typeof(hp) == "number" and typeof(mx) == "number" and mx > 0 then
+				raidFill.Size = UDim2.fromScale(hp / mx, 1)
+			end
+		else
+			raidCard.Visible = false
+		end
+		local luck = workspace:GetAttribute("LuckUntil")
+		if typeof(luck) == "number" and luck > t then
+			local secs = math.ceil(luck - t)
+			luckCard.Visible = true
+			luckText.Text = Config.T("luckOn", string.format("%d:%02d", secs // 60, secs % 60))
+		else
+			luckCard.Visible = false
+		end
+
+		-- arrow
+		local tgt: Vector3? = nil
+		if num("CarryCount") > 0 and typeof(plot) == "number" then
+			tgt = Layout.plotSpawn(plot)
+		elseif rs == "active" or rs == "warning" then
+			tgt = Layout.CAGE
+		end
+		if tgt and s.ready then
+			local d = tgt - camera.CFrame.Position
+			local lf = Vector3.new(camera.CFrame.LookVector.X, 0, camera.CFrame.LookVector.Z)
+			local rf = Vector3.new(camera.CFrame.RightVector.X, 0, camera.CFrame.RightVector.Z)
+			if lf.Magnitude > 1e-3 and rf.Magnitude > 1e-3 then
+				arrowGlyph.Rotation = math.deg(math.atan2(d:Dot(rf.Unit), d:Dot(lf.Unit)))
+				arrowText.Text = string.format("%d m", math.floor((tgt - s.pos).Magnitude / 3))
 				arrow.Visible = true
 			end
 		else
 			arrow.Visible = false
+		end
+
+		if refreshModal and shade.Visible then
+			refreshModal()
 		end
 		if toast.Visible and os.clock() > toastUntil then
 			toast.Visible = false

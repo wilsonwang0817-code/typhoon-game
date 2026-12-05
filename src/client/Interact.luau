@@ -1,0 +1,173 @@
+-- Finds the closest thing you can interact with (wild pigeon, coop pigeon, raid padlock),
+-- shows a floating prompt above it and sends the interaction when you press E / tap Grab.
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local player = Players.LocalPlayer
+local Interact = {}
+local target: Instance? = nil
+
+local INK = Color3.fromRGB(20, 33, 43)
+
+local gui = Instance.new("BillboardGui")
+gui.Name = "InteractPrompt"
+gui.Size = UDim2.fromOffset(240, 44)
+gui.StudsOffset = Vector3.new(0, 6.2, 0)
+gui.AlwaysOnTop = true
+gui.MaxDistance = 80
+gui.Enabled = false
+local frame = Instance.new("Frame")
+frame.AnchorPoint = Vector2.new(0.5, 0.5)
+frame.Position = UDim2.fromScale(0.5, 0.5)
+frame.Size = UDim2.fromOffset(0, 36)
+frame.AutomaticSize = Enum.AutomaticSize.X
+frame.BackgroundColor3 = Color3.new(1, 1, 1)
+frame.Parent = gui
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = frame
+local stroke = Instance.new("UIStroke")
+stroke.Thickness = 2
+stroke.Color = INK
+stroke.Parent = frame
+local pad = Instance.new("UIPadding")
+pad.PaddingLeft = UDim.new(0, 6)
+pad.PaddingRight = UDim.new(0, 12)
+pad.Parent = frame
+local list = Instance.new("UIListLayout")
+list.FillDirection = Enum.FillDirection.Horizontal
+list.VerticalAlignment = Enum.VerticalAlignment.Center
+list.Padding = UDim.new(0, 8)
+list.Parent = frame
+local key = Instance.new("TextLabel")
+key.Size = UDim2.fromOffset(26, 26)
+key.BackgroundColor3 = INK
+key.TextColor3 = Color3.new(1, 1, 1)
+key.Font = Enum.Font.GothamBlack
+key.TextSize = 15
+key.Text = "E"
+key.Parent = frame
+local kc = Instance.new("UICorner")
+kc.CornerRadius = UDim.new(0, 6)
+kc.Parent = key
+local label = Instance.new("TextLabel")
+label.Size = UDim2.fromOffset(0, 26)
+label.AutomaticSize = Enum.AutomaticSize.X
+label.BackgroundTransparency = 1
+label.Font = Enum.Font.GothamBold
+label.TextSize = 17
+label.TextColor3 = INK
+label.Parent = frame
+
+local function coins(): number
+	local c = player:GetAttribute("Coins")
+	return if typeof(c) == "number" then c else 0
+end
+
+local function describe(t: Instance): (string, Color3)
+	if t.Name == "Padlock" then
+		return Config.T("pPeck"), Color3.fromRGB(255, 204, 26)
+	end
+	local m = t :: Model
+	if m.Parent and m.Parent.Name == "CoopBirds" then
+		local b = m:GetAttribute("Breed")
+		local mu = m:GetAttribute("Mutation")
+		local rec = { b = if typeof(b) == "string" then b else "street", m = if typeof(mu) == "string" then mu else "" }
+		if m:GetAttribute("Owner") == player.UserId then
+			local v = math.max(math.floor(Config.Price(rec) * 0.5), Config.Income(rec) * 20)
+			return Config.T("pSell", Config.Short(v)), Color3.fromRGB(235, 238, 242)
+		end
+		local plot = m:GetAttribute("Plot")
+		local city = workspace:FindFirstChild("City")
+		local coopModel = city and city:FindFirstChild("Coops")
+		local pm = coopModel and coopModel:FindFirstChild("Plot" .. tostring(plot))
+		local locked = pm and pm:GetAttribute("LockedUntil")
+		if typeof(locked) == "number" and locked > workspace:GetServerTimeNow() then
+			return Config.T("tLocked"), Color3.fromRGB(200, 210, 220)
+		end
+		return Config.T("pSteal"), Color3.fromRGB(255, 120, 90)
+	end
+	local price = m:GetAttribute("Price")
+	local p = if typeof(price) == "number" then price else 0
+	if p == 0 then
+		return Config.T("pRecruit"), Color3.fromRGB(140, 230, 150)
+	end
+	return Config.T("pRecruitPrice", "$" .. Config.Short(p)), if coins() >= p then Color3.fromRGB(255, 220, 110) else Color3.fromRGB(255, 160, 150)
+end
+
+local function candidates(out: { Instance })
+	for _, n in { "Wild", "CoopBirds" } do
+		local f = workspace:FindFirstChild(n)
+		if f then
+			for _, m in f:GetChildren() do
+				table.insert(out, m)
+			end
+		end
+	end
+	if workspace:GetAttribute("RaidState") == "active" then
+		local city = workspace:FindFirstChild("City")
+		local pc = city and city:FindFirstChild("PestControl")
+		local lock = pc and pc:FindFirstChild("Padlock")
+		if lock then
+			table.insert(out, lock)
+		end
+	end
+end
+
+local function posOf(t: Instance): Vector3?
+	if t:IsA("Model") and t.PrimaryPart then
+		return t.PrimaryPart.Position
+	elseif t:IsA("BasePart") then
+		return t.Position
+	end
+	return nil
+end
+
+function Interact.update(myPos: Vector3?)
+	target = nil
+	if myPos then
+		local best = Config.InteractRange
+		local list = {}
+		candidates(list)
+		for _, t in list do
+			local p = posOf(t)
+			if p then
+				local d = (p - myPos).Magnitude
+				local range = t.Name == "Padlock" and best + 4 or best
+				if d < range then
+					best = d
+					target = t
+				end
+			end
+		end
+	end
+	if target then
+		local text, color = describe(target)
+		label.Text = text
+		frame.BackgroundColor3 = color
+		key.Visible = not UserInputService.TouchEnabled
+		gui.Adornee = if target:IsA("Model") then target.PrimaryPart else target :: BasePart
+		gui.StudsOffset = Vector3.new(0, target.Name == "Padlock" and 4 or 6.2, 0)
+		gui.Enabled = true
+	else
+		gui.Enabled = false
+	end
+end
+
+function Interact.fire()
+	if target then
+		local remote = Remotes:WaitForChild("Interact") :: RemoteEvent
+		remote:FireServer(target)
+	end
+end
+
+function Interact.start()
+	gui.Parent = player:WaitForChild("PlayerGui")
+end
+
+return Interact

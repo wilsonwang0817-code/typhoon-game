@@ -5,10 +5,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Layout = require(Shared:WaitForChild("Layout"))
+local Config = require(Shared:WaitForChild("Config"))
 local Net = require(script.Parent:WaitForChild("Net"))
 
 local WorldService = {}
-local PS -- PlayerService, injected in start()
+local PS: any -- PlayerService, injected in start()
+local Raid: any
+local dropCd: { [Player]: number } = {}
+local suitPaid: { [string]: number } = {}
 
 local M = Enum.Material
 local rng = Random.new()
@@ -225,8 +229,11 @@ local function splatNPC(n: NPC, owner: Player)
 		s.Size = Vector3.new(1.4, 1.4, 1.4)
 		n.splat = s
 	end
-	if n.kind == "suit" then
-		PS.suitHit(owner, n.id)
+	local key = n.id .. ":" .. owner.UserId
+	if n.kind == "suit" and (suitPaid[key] or 0) < os.clock() then
+		suitPaid[key] = os.clock() + 20
+		PS.addCoins(owner, Config.Pickups.suit)
+		PS.say(owner, "+" .. Config.Pickups.suit, Color3.fromRGB(255, 220, 90))
 	end
 end
 
@@ -324,13 +331,14 @@ local function onPoop(player: Player, vel: any)
 		return
 	end
 	local root = PS.getRoot(player)
-	if not root or not PS.tryPoop(player) then
+	if not root or (dropCd[player] or 0) > os.clock() then
 		return
 	end
+	dropCd[player] = os.clock() + 0.5
 	if vel.Magnitude > 90 then
 		vel = vel.Unit * 90
 	end
-	local big = PS.perk(player, "big") > 0
+	local big = false
 	local part = P(folders.Effects, Vector3.one * (big and 1.1 or 0.75), CFrame.new(root.Position - Vector3.new(0, 1.4, 0)), Color3.fromRGB(244, 244, 236), M.SmoothPlastic, Enum.PartType.Ball)
 	part.CanQuery = false
 	table.insert(drops, { part = part, vel = vel, owner = player })
@@ -343,14 +351,14 @@ local function stepDrops(dt: number)
 		local from = d.part.Position
 		local move = d.vel * dt
 		local done = false
-		local big = PS.perk(d.owner, "big") > 0
+		local big = false
 		-- other pigeons
 		for _, pl in Players:GetPlayers() do
 			if pl ~= d.owner then
 				local r = PS.getRoot(pl)
 				if r and (r.Position - from).Magnitude < 3 then
 					Net.say("SPLAT!", r.Position + Vector3.new(0, 3.5, 0), Color3.fromRGB(255, 255, 255))
-					Net.hit(pl, "splat", nil)
+					PS.hit(pl, "splat", nil)
 					done = true
 					break
 				end
@@ -361,7 +369,9 @@ local function stepDrops(dt: number)
 			if hit then
 				done = true
 				local n = npcFromPart(hit.Instance)
-				if n and n.fall <= 0 then
+				if hit.Instance.Name == "Padlock" and Raid then
+					Raid.dropHit(d.owner)
+				elseif n and n.fall <= 0 then
 					splatNPC(n, d.owner)
 				elseif hit.Instance:FindFirstAncestorOfClass("Model") and (hit.Instance:FindFirstAncestorOfClass("Model") :: Model):GetAttribute("Car") then
 					Net.say("MY CAR!", hit.Position + Vector3.new(0, 3, 0))
@@ -451,12 +461,12 @@ local function step(dt: number)
 			local flat = Vector3.new(rel.X, 0, rel.Z).Magnitude
 			if flat < 5 and rel.Y > 1 and rel.Y < 10 then
 				local v = r.AssemblyLinearVelocity
-				if PS.perk(pl, "dive") > 0 and v.Magnitude > 60 and v.Y < -8 then
+				if v.Magnitude > 70 and v.Y < -12 then
 					n.fall = 3
 					n.fallBase = n.root.CFrame
 					Net.say("OOF!", n.root.Position + Vector3.new(0, 9, 0))
 					dropDog(n)
-					PS.addXP(pl, 4)
+					PS.addCoins(pl, 10)
 				elseif n.hasDog and rel.Y > 4 then
 					dropDog(n)
 				end
@@ -486,8 +496,7 @@ local function step(dt: number)
 			if math.abs(lp.X) < 3.6 and math.abs(lp.Z) < 6.2 and lp.Y < 7 and (carCooldown[pl] or 0) < now then
 				carCooldown[pl] = now + 1.2
 				Net.say("HONK!", r.Position + Vector3.new(0, 4, 0))
-				PS.damage(pl)
-				Net.hit(pl, "car", fwd)
+				PS.hit(pl, "car", fwd)
 			end
 		end
 	end
@@ -496,7 +505,7 @@ local function step(dt: number)
 		local target: Player? = nil
 		local best = math.huge
 		for pl, r in roots do
-			local notice = PS.perk(pl, "sneak") > 0 and 18 or 36
+			local notice = 36
 			local d = Vector3.new(r.Position.X - k.pos.X, 0, r.Position.Z - k.pos.Z).Magnitude
 			if d < notice and d < best and r.Position.Y < k.pos.Y + 4 and grounded(r) then
 				best = d
@@ -540,15 +549,15 @@ local function step(dt: number)
 		for pl, r in roots do
 			if (r.Position - k.pos).Magnitude < 3.6 and not PS.isInvulnerable(pl) then
 				Net.say("MEOW!", k.pos + Vector3.new(0, 5, 0))
-				PS.damage(pl)
-				Net.hit(pl, "cat", Vector3.new(-math.sin(k.yaw), 0, -math.cos(k.yaw)))
+				PS.hit(pl, "cat", Vector3.new(-math.sin(k.yaw), 0, -math.cos(k.yaw)))
 			end
 		end
 	end
 end
 
-function WorldService.start(playerService)
+function WorldService.start(playerService: any, raidService: any)
 	PS = playerService
+	Raid = raidService
 	folder("Food")
 	folder("NPCs")
 	folder("Traffic")
@@ -597,13 +606,15 @@ function WorldService.start(playerService)
 		if not root or not core then
 			return
 		end
-		local range = PS.perk(player, "thief") > 0 and 11 or 7
+		local range = 8
 		if (root.Position - core.Position).Magnitude > range then
 			return
 		end
 		local kind = m:GetAttribute("Kind") or "crumb"
 		m:Destroy()
-		PS.onEat(player, kind)
+		local v = Config.Pickups[kind] or 5
+		PS.addCoins(player, v)
+		PS.say(player, "+" .. v, Color3.fromRGB(255, 220, 90))
 		if kind == "crumb" then
 			task.delay(20, function()
 				spawnFood("crumb", randomCrumbPos())

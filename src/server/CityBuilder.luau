@@ -192,6 +192,67 @@ local function lamp(parent: Instance, pos: Vector3)
 	head.CastShadow = false
 end
 
+local function coopTower(parent: Instance, plot: number)
+	local c = Layout.PLOTS[plot]
+	local model = Instance.new("Model")
+	model.Name = "Plot" .. plot
+	model:SetAttribute("PlotIndex", plot)
+	model.Parent = parent
+	local base = Layout.CURB
+	local top = Layout.PLOT_TOP
+	local body = P(model, Vector3.new(44, Layout.PLOT_H, 44), CFrame.new(c.X, base + Layout.PLOT_H / 2, c.Z), Color3.fromRGB(150, 82, 60), M.Brick)
+	body.Name = "Body"
+	tagBuilding(body)
+	for _, f in { { 0, -22.15, true }, { 0, 22.15, true }, { -22.15, 0, false }, { 22.15, 0, false } } do
+		local horiz = f[3]
+		for y = base + 12, top - 6, 12 do
+			P(model, horiz and Vector3.new(44.6, 0.8, 0.6) or Vector3.new(0.6, 0.8, 44.6), CFrame.new(c.X + f[1], y, c.Z + f[2]), Color3.fromRGB(205, 196, 180), M.Concrete)
+		end
+		for i = -2, 2 do
+			local pos = Vector3.new(c.X + f[1] + (horiz and i * 8 or 0), base + 20, c.Z + f[2] + (horiz and 0 or i * 8))
+			local win = P(model, horiz and Vector3.new(3.6, Layout.PLOT_H - 16, 0.3) or Vector3.new(0.3, Layout.PLOT_H - 16, 3.6), CFrame.new(pos), WINDOW, M.Glass)
+			win.Reflectance = 0.2
+		end
+	end
+	-- wooden deck, low rail
+	P(model, Vector3.new(42, 0.4, 42), CFrame.new(c.X, top + 0.2, c.Z), Color3.fromRGB(160, 116, 74), M.WoodPlanks)
+	for _, f in { { 0, -21.5, true }, { 0, 21.5, true }, { -21.5, 0, false }, { 21.5, 0, false } } do
+		local horiz = f[3]
+		P(model, horiz and Vector3.new(43, 1.2, 0.5) or Vector3.new(0.5, 1.2, 43), CFrame.new(c.X + f[1], top + 1, c.Z + f[2]), Color3.fromRGB(110, 76, 48), M.Wood)
+	end
+	-- coop shed at the back
+	local wood = Color3.fromRGB(186, 140, 92)
+	P(model, Vector3.new(32, 10, 1), CFrame.new(c.X, top + 5.4, c.Z - 16), wood, M.WoodPlanks)
+	P(model, Vector3.new(1, 10, 8), CFrame.new(c.X - 16, top + 5.4, c.Z - 12.5), wood, M.WoodPlanks)
+	P(model, Vector3.new(1, 10, 8), CFrame.new(c.X + 16, top + 5.4, c.Z - 12.5), wood, M.WoodPlanks)
+	local roof = P(model, Vector3.new(34, 0.6, 11), CFrame.new(c.X, top + 11, c.Z - 13) * CFrame.Angles(0.35, 0, 0), Color3.fromRGB(176, 64, 50), M.Slate)
+	roof.Name = "ShedRoof"
+	-- perches
+	for slot = 1, 12 do
+		local sp = Layout.slotPos(plot, slot)
+		local pad = P(model, Vector3.new(5, 0.6, 5), CFrame.new(sp.X, top + 0.7, sp.Z), Color3.fromRGB(122, 86, 54), M.Wood)
+		pad.Name = "Perch" .. slot
+		local hay = P(model, Vector3.new(4, 0.3, 4), CFrame.new(sp.X, top + 1.1, sp.Z), Color3.fromRGB(226, 196, 110), M.Sand)
+		hay.Name = "Hay" .. slot
+	end
+	-- owner sign with income bank
+	vcyl(model, 6, 0.5, Vector3.new(c.X - 5, top + 3, c.Z + 20), Color3.fromRGB(80, 56, 36), M.Wood)
+	vcyl(model, 6, 0.5, Vector3.new(c.X + 5, top + 3, c.Z + 20), Color3.fromRGB(80, 56, 36), M.Wood)
+	local sign = P(model, Vector3.new(12, 3.6, 0.4), CFrame.new(c.X, top + 5.4, c.Z + 20), Color3.fromRGB(255, 204, 26), M.SmoothPlastic)
+	sign.Name = "Sign"
+	signGui(sign, Enum.NormalId.Back, "FREE COOP", Color3.fromRGB(20, 33, 43), Color3.fromRGB(255, 204, 26))
+	signGui(sign, Enum.NormalId.Front, "FREE COOP", Color3.fromRGB(20, 33, 43), Color3.fromRGB(255, 204, 26))
+	-- lock dome (shown while locked)
+	local dome = P(model, Vector3.new(52, 52, 52), CFrame.new(c.X, top, c.Z), Color3.fromRGB(120, 200, 255), M.ForceField, Enum.PartType.Ball)
+	dome.Name = "LockDome"
+	dome.Transparency = 1
+	dome.CanCollide = false
+	dome.CanQuery = false
+	dome.CastShadow = false
+	lamp(model, Vector3.new(c.X - 19, top + 0.4, c.Z + 19))
+	lamp(model, Vector3.new(c.X + 19, top + 0.4, c.Z + 19))
+end
+
 function CityBuilder.build(): Folder
 	local old = workspace:FindFirstChild("City")
 	if old then
@@ -229,6 +290,9 @@ function CityBuilder.build(): Folder
 	local blocks = Instance.new("Folder")
 	blocks.Name = "Blocks"
 	blocks.Parent = city
+	local coops = Instance.new("Folder")
+	coops.Name = "Coops"
+	coops.Parent = city
 	for _, bx in Layout.BL do
 		for _, bz in Layout.BL do
 			local walk = P(blocks, Vector3.new(Layout.BLOCK, Layout.CURB, Layout.BLOCK), CFrame.new(bx, Layout.CURB / 2, bz), Color3.fromRGB(200, 196, 186), M.Concrete)
@@ -242,12 +306,23 @@ function CityBuilder.build(): Folder
 				continue
 			end
 			local centre = 1 - math.sqrt(bx * bx + bz * bz) / 520
-			if rng:NextNumber() < 0.25 then
+			local hasPlot = false
+			for _, pl in Layout.PLOTS do
+				if math.abs(pl.X - bx) < 30 and math.abs(pl.Z - bz) < 30 then
+					hasPlot = true
+				end
+			end
+			if not hasPlot and rng:NextNumber() < 0.25 then
 				local h = rng:NextNumber(60, 160) * (0.6 + centre * 0.6)
 				building(blocks, bx, bz, 100, 100, math.max(30, h), rng:NextInteger(3, 5), 0, 0)
 			else
 				for _, ox in { -26, 26 } do
 					for _, oz in { -26, 26 } do
+						local plot = Layout.plotAt(bx + ox, bz + oz)
+						if plot then
+							coopTower(coops, plot)
+							continue
+						end
 						local h = rng:NextNumber(28, 120) * (0.55 + centre * 0.7)
 						building(blocks, bx + ox, bz + oz, 44, 44, math.max(24, h), rng:NextInteger(1, 5), ox > 0 and 1 or -1, oz > 0 and 1 or -1)
 					end
@@ -335,7 +410,7 @@ function CityBuilder.build(): Folder
 		lock.Name = "Padlock"
 		-- trapped pigeons
 		for i = 1, 9 do
-			local m = PigeonModel.build(Color3.fromRGB(rng:NextInteger(120, 170), rng:NextInteger(125, 170), rng:NextInteger(130, 180)))
+			local m = PigeonModel.build({ tint = Color3.fromRGB(rng:NextInteger(120, 170), rng:NextInteger(125, 170), rng:NextInteger(130, 180)) })
 			if m.PrimaryPart then
 				m.PrimaryPart.Anchored = true
 			end
