@@ -63,6 +63,27 @@ local function spawnFood(kind: string, pos: Vector3): Model
 				core = c
 			end
 		end
+	elseif kind == "apple" then
+		core = P(m, Vector3.new(1.1, 1.1, 1.1), CFrame.new(pos + Vector3.new(0, 0.55, 0)), Color3.fromRGB(214, 40, 40), M.SmoothPlastic, Enum.PartType.Ball)
+		core.CanQuery = false
+		local leaf = P(m, Vector3.new(0.5, 0.1, 0.3), CFrame.new(pos + Vector3.new(0.15, 1.15, 0)) * CFrame.Angles(0, 0, 0.4), Color3.fromRGB(70, 150, 60), M.SmoothPlastic)
+		leaf.CanQuery = false
+	elseif kind == "berry" then
+		for i = 1, 3 do
+			local b = P(m, Vector3.new(0.5, 0.5, 0.5), CFrame.new(pos + Vector3.new(rng:NextNumber(-0.5, 0.5), 0.25, rng:NextNumber(-0.5, 0.5))), Color3.fromRGB(110, 40, 150), M.SmoothPlastic, Enum.PartType.Ball)
+			b.CanQuery = false
+			if i == 1 then
+				core = b
+			end
+		end
+	elseif kind == "seed" then
+		for i = 1, 7 do
+			local sd = P(m, Vector3.new(0.3, 0.15, 0.2), CFrame.new(pos + Vector3.new(rng:NextNumber(-0.9, 0.9), 0.08, rng:NextNumber(-0.9, 0.9))) * CFrame.Angles(0, rng:NextNumber(0, 3), 0), Color3.fromRGB(196, 160, 96), M.Sand)
+			sd.CanQuery = false
+			if i == 1 then
+				core = sd
+			end
+		end
 	elseif kind == "coin" then
 		core = P(m, Vector3.new(0.3, 1.6, 1.6), CFrame.new(pos + Vector3.new(0, 0.9, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color3.fromRGB(255, 205, 50), M.Foil, Enum.PartType.Cylinder)
 		core.CanQuery = false
@@ -707,6 +728,50 @@ function WorldService.trash(player: Player, m: Model)
 	end)
 end
 
+-- Eat a food model (pickup, fruit, bug...): combo bonus, coins, respawn crumbs.
+function WorldService.consume(player: Player, m: Model)
+	if m.Parent ~= folders.Food then
+		return
+	end
+	local kind = m:GetAttribute("Kind")
+	if typeof(kind) ~= "string" then
+		kind = "crumb"
+	end
+	local coinValue = m:GetAttribute("Value")
+	m:Destroy()
+	local c = combos[player]
+	local t = os.clock()
+	if c and t - c.at < Config.ComboWindow then
+		c.n += 1
+		c.at = t
+	else
+		c = { n = 1, at = t }
+		combos[player] = c
+	end
+	local mult = 1 + Config.ComboStep * math.min(c.n - 1, Config.ComboMax)
+	local v = math.floor(foodValue(player, kind :: string) * mult)
+	if kind == "coin" then
+		v = if typeof(coinValue) == "number" then coinValue else 1
+	end
+	player:SetAttribute("Combo", c.n)
+	player:SetAttribute("ComboAt", workspace:GetServerTimeNow())
+	PS.addCoins(player, v)
+	PS.say(player, "+" .. v, if kind == "goldbeetle" then Color3.fromRGB(255, 200, 40) else Color3.fromRGB(255, 220, 90))
+	if kind == "crumb" then
+		task.delay(20, function()
+			spawnFood("crumb", randomCrumbPos())
+		end)
+	end
+end
+
+function WorldService.randomRoof(): Vector3?
+	return randomRoof()
+end
+
+function WorldService.foodFolder(): Folder
+	return folders.Food
+end
+
 -- Coins knocked out of a pigeon: scatter them on whatever is below.
 function WorldService.scatterCoins(pos: Vector3, total: number)
 	if total <= 0 then
@@ -866,36 +931,7 @@ function WorldService.start(playerService: any, raidService: any, creatureServic
 		if (root.Position - core.Position).Magnitude > 16 then
 			return
 		end
-		local kind = m:GetAttribute("Kind")
-		if typeof(kind) ~= "string" then
-			kind = "crumb"
-		end
-		m:Destroy()
-		-- pickup combo: keep eating quickly for a bonus
-		local c = combos[player]
-		local t = os.clock()
-		if c and t - c.at < Config.ComboWindow then
-			c.n += 1
-			c.at = t
-		else
-			c = { n = 1, at = t }
-			combos[player] = c
-		end
-		local mult = 1 + Config.ComboStep * math.min(c.n - 1, Config.ComboMax)
-		local v = math.floor(foodValue(player, kind :: string) * mult)
-		if kind == "coin" then
-			local cv = m:GetAttribute("Value")
-			v = if typeof(cv) == "number" then cv else 1
-		end
-		player:SetAttribute("Combo", c.n)
-		player:SetAttribute("ComboAt", workspace:GetServerTimeNow())
-		PS.addCoins(player, v)
-		PS.say(player, "+" .. v, Color3.fromRGB(255, 220, 90))
-		if kind == "crumb" then
-			task.delay(20, function()
-				spawnFood("crumb", randomCrumbPos())
-			end)
-		end
+		WorldService.consume(player, m)
 	end)
 	poopRemote.OnServerEvent:Connect(onPoop)
 

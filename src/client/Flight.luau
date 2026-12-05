@@ -530,8 +530,15 @@ function Flight.start()
 					if m:IsA("Model") and m.PrimaryPart then
 						local p = m.PrimaryPart.Position
 						local flat = Vector3.new(p.X - st.pos.X, 0, p.Z - st.pos.Z).Magnitude
-						local low = st.pos.Y - p.Y < 5 and st.pos.Y - p.Y > -2
-						if flat < 7 and low and (pending[m] == nil or t - pending[m] > 0.8) then
+						local dy = st.pos.Y - p.Y
+						local close
+						if m:GetAttribute("Bug") then
+							-- bugs: you have to actually touch them (works in the air for butterflies)
+							close = flat < 4.5 and math.abs(dy) < 3.5
+						else
+							close = flat < 7 and dy < 5 and dy > -2
+						end
+						if close and (pending[m] == nil or t - pending[m] > 0.8) then
 							pending[m] = t
 							eatRemote:FireServer(m)
 						end

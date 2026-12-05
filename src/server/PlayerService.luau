@@ -447,6 +447,8 @@ local function onInteract(player: Player, target: any)
 		deps.Wild.recruit(player, m)
 	elseif deps.World and deps.World.isTrash(m) then
 		deps.World.trash(player, m)
+	elseif deps.Nature and deps.Nature.isSource(m) then
+		deps.Nature.use(player, m)
 	end
 end
 
@@ -826,6 +828,9 @@ function PlayerService.start(services: any)
 		fwd = if fwd.Magnitude > 0.05 then fwd.Unit else Vector3.new(0, 0, -1)
 		local dmg = Config.PeckDamage + Config.PeckPerLevel * attrN(player, "Up_beak", 0)
 		if deps.Creatures and deps.Creatures.damageNear(player, pos, fwd, Config.PeckRange, dmg) then
+			return
+		end
+		if deps.Nature and deps.Nature.peck(player, pos, fwd) then
 			return
 		end
 		-- other pigeons: only thieves carrying birds, or anyone intruding on your coop

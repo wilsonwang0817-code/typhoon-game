@@ -76,6 +76,11 @@ local function describe(t: Instance): (string, Color3)
 	if t.Name == "TrashCan" then
 		return Config.T("pTrash"), Color3.fromRGB(150, 220, 160)
 	end
+	if t.Name == "FoodSource" then
+		local kind = t:GetAttribute("Source")
+		local key = if kind == "tree" then "pShake" elseif kind == "bush" then "pPick" else "pFeeder"
+		return Config.T(key), Color3.fromRGB(190, 240, 170)
+	end
 	local m = t :: Model
 	if m.Parent and m.Parent.Name == "CoopBirds" then
 		local b = m:GetAttribute("Breed")
@@ -108,6 +113,14 @@ local function candidates(out: { Instance })
 		local f = workspace:FindFirstChild(n)
 		if f then
 			for _, m in f:GetChildren() do
+				table.insert(out, m)
+			end
+		end
+	end
+	local srcs = workspace:FindFirstChild("FoodSources")
+	if srcs then
+		for _, m in srcs:GetChildren() do
+			if m.Name == "FoodSource" and m:GetAttribute("Ripe") == true then
 				table.insert(out, m)
 			end
 		end

@@ -169,7 +169,8 @@ local function building(parent: Instance, cx: number, cz: number, w: number, d: 
 end
 
 local function tree(parent: Instance, pos: Vector3)
-	vcyl(parent, 9, 1.8, pos + Vector3.new(0, 4.5, 0), Color3.fromRGB(107, 74, 46), M.Wood)
+	local trunk = vcyl(parent, 9, 1.8, pos + Vector3.new(0, 4.5, 0), Color3.fromRGB(107, 74, 46), M.Wood)
+	CollectionService:AddTag(trunk, "FruitTree")
 	local c1 = P(parent, Vector3.new(11, 11, 11), CFrame.new(pos + Vector3.new(0, 12, 0)), Color3.fromRGB(63, 138, 60), M.LeafyGrass, Enum.PartType.Ball)
 	local c2 = P(parent, Vector3.new(8, 8, 8), CFrame.new(pos + Vector3.new(2.5, 15, -1.5)), Color3.fromRGB(79, 159, 69), M.LeafyGrass, Enum.PartType.Ball)
 	c1.CanCollide = false

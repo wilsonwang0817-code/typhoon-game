@@ -106,7 +106,22 @@ Config.Food = {
 	pizza = { base = 30, secs = 10 },
 	hotdog = { base = 40, secs = 12 },
 	suit = { base = 15, secs = 3 },
+	coin = { base = 0, secs = 0 },
+	-- nature
+	seed = { base = 4, secs = 1.5 },
+	berry = { base = 6, secs = 2 },
+	apple = { base = 15, secs = 4 },
+	worm = { base = 10, secs = 3 },
+	grasshopper = { base = 18, secs = 5 },
+	beetle = { base = 22, secs = 6 },
+	butterfly = { base = 30, secs = 8 },
+	goldbeetle = { base = 150, secs = 30 },
 }
+-- How many bugs roam at once, and how long fruit takes to grow back.
+Config.Bugs = { grasshopper = 12, beetle = 10, butterfly = 9, worm = 3 }
+Config.GoldBeetleChance = 0.06
+Config.BugLifetime = 90
+Config.Regrow = { tree = 40, bush = 45, feeder = 30 }
 Config.TrashCooldown = 45
 Config.MaxPizza = 8
 
@@ -334,6 +349,9 @@ S.en = {
 	tSoaked = "Your %s got Soaked in the storm! (x2.5)",
 	combo = "COMBO x%d",
 	tKO = "You got knocked out! Back to your coop",
+	pShake = "Shake the tree",
+	pPick = "Pick berries",
+	pFeeder = "Knock the bird feeder",
 	btnInteract = "Grab",
 	btnDrop = "Drop",
 	btnFlap = "Flap",
@@ -478,6 +496,9 @@ S.zh = {
 	tSoaked = "你的 %s 在暴風雨中濕透了！（x2.5）",
 	combo = "連擊 x%d",
 	tKO = "你被打昏了！回到鴿舍重生",
+	pShake = "搖樹",
+	pPick = "摘莓果",
+	pFeeder = "撞鳥飼料架",
 	btnInteract = "抓取",
 	btnDrop = "空投",
 	btnFlap = "拍翅",
