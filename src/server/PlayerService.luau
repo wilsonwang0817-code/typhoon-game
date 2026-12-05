@@ -324,6 +324,31 @@ function PlayerService.hit(player: Player, kind: string, dir: Vector3?)
 	s.invUntil = os.clock() + 1.5
 	Net.hit(player, kind, dir)
 	PlayerService.dropCarried(player)
+	-- coins are your health: lose some (scattered on the ground), knocked out at zero
+	local root = PlayerService.getRoot(player)
+	local coins = attrN(player, "Coins", 0)
+	local loss = 0
+	if coins > 0 then
+		loss = math.min(coins, math.max(Config.HitLossMin, math.floor(coins * Config.HitLossPct * (Config.HitMult[kind] or 1))))
+		PlayerService.addCoins(player, -loss)
+		if root then
+			Net.say("-$" .. Config.Short(loss), root.Position + Vector3.new(0, 4.5, 0), Color3.fromRGB(255, 90, 80))
+			if deps.World then
+				deps.World.scatterCoins(root.Position, loss)
+			end
+		end
+	end
+	if coins - loss <= 0 then
+		s.invUntil = os.clock() + 3
+		Net.toast(player, "tKO")
+		local plot = PlayerService.plotOf(player)
+		local home = if plot then Layout.plotSpawn(plot) else Layout.NEST
+		task.delay(0.6, function()
+			if player.Parent then
+				Net.teleport(player, home)
+			end
+		end)
+	end
 end
 
 ------------------------------------------------------------------ interactions

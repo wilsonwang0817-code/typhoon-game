@@ -175,6 +175,12 @@ Config.Sounds = {
 	rain = { id = "", vol = 0.4, pitch = 1, loop = true },
 	music = { id = "", vol = 0.18, pitch = 1, loop = true },
 }
+-- Getting hit costs coins (they scatter on the ground for anyone to grab).
+-- When your coins hit zero you're knocked out and respawn at your coop.
+Config.HitLossPct = 0.04
+Config.HitLossMin = 10
+Config.HitMult = { car = 1.5, creature = 1.5, guard = 1, cat = 1, peck = 0.75, splat = 0.5 }
+Config.CoinLifetime = 30
 Config.ComboWindow = 3.5 -- seconds between pickups to keep a combo
 Config.ComboStep = 0.1 -- +10% per combo step
 Config.ComboMax = 10
@@ -327,6 +333,7 @@ S.en = {
 	tBossDown = "The Giant Hawk was defeated! +%s coins",
 	tSoaked = "Your %s got Soaked in the storm! (x2.5)",
 	combo = "COMBO x%d",
+	tKO = "You got knocked out! Back to your coop",
 	btnInteract = "Grab",
 	btnDrop = "Drop",
 	btnFlap = "Flap",
@@ -470,6 +477,7 @@ S.zh = {
 	tBossDown = "巨鷹被打倒了！+%s 金幣",
 	tSoaked = "你的 %s 在暴風雨中濕透了！（x2.5）",
 	combo = "連擊 x%d",
+	tKO = "你被打昏了！回到鴿舍重生",
 	btnInteract = "抓取",
 	btnDrop = "空投",
 	btnFlap = "拍翅",

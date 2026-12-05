@@ -50,7 +50,7 @@ local function folder(name: string): Folder
 end
 
 ------------------------------------------------------------------ food
-local function spawnFood(kind: string, pos: Vector3)
+local function spawnFood(kind: string, pos: Vector3): Model
 	local m = Instance.new("Model")
 	m.Name = kind
 	m:SetAttribute("Kind", kind)
@@ -63,6 +63,9 @@ local function spawnFood(kind: string, pos: Vector3)
 				core = c
 			end
 		end
+	elseif kind == "coin" then
+		core = P(m, Vector3.new(0.3, 1.6, 1.6), CFrame.new(pos + Vector3.new(0, 0.9, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color3.fromRGB(255, 205, 50), M.Foil, Enum.PartType.Cylinder)
+		core.CanQuery = false
 	elseif kind == "fries" then
 		core = P(m, Vector3.new(1.2, 1.1, 0.8), CFrame.new(pos + Vector3.new(0, 0.55, 0)) * CFrame.Angles(0, rng:NextNumber(0, 3), 0.2), Color3.fromRGB(214, 40, 40), M.SmoothPlastic)
 		core.CanQuery = false
@@ -93,6 +96,7 @@ local function spawnFood(kind: string, pos: Vector3)
 	ring.CastShadow = false
 	m.PrimaryPart = core
 	m.Parent = folders.Food
+	return m
 end
 
 local function foodValue(player: Player, kind: string): number
@@ -703,6 +707,32 @@ function WorldService.trash(player: Player, m: Model)
 	end)
 end
 
+-- Coins knocked out of a pigeon: scatter them on whatever is below.
+function WorldService.scatterCoins(pos: Vector3, total: number)
+	if total <= 0 then
+		return
+	end
+	local n = math.clamp(math.ceil(total / 25), 3, 8)
+	local each = math.max(1, math.floor(total / n))
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { folders.Food, folders.Effects, folders.NPCs, folders.Traffic, folders.Cats }
+	for _ = 1, n do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(2, 7)
+		local from = pos + Vector3.new(math.cos(a) * r, 2, math.sin(a) * r)
+		local hit = workspace:Raycast(from, Vector3.new(0, -500, 0), params)
+		local spot = if hit then hit.Position else Vector3.new(from.X, Layout.CURB, from.Z)
+		local c = spawnFood("coin", spot)
+		c:SetAttribute("Value", each)
+		task.delay(Config.CoinLifetime, function()
+			if c.Parent then
+				c:Destroy()
+			end
+		end)
+	end
+end
+
 -- Used by events (bread rain, wedding rice).
 function WorldService.dropFood(kind: string, pos: Vector3)
 	spawnFood(kind, pos)
@@ -853,6 +883,10 @@ function WorldService.start(playerService: any, raidService: any, creatureServic
 		end
 		local mult = 1 + Config.ComboStep * math.min(c.n - 1, Config.ComboMax)
 		local v = math.floor(foodValue(player, kind :: string) * mult)
+		if kind == "coin" then
+			local cv = m:GetAttribute("Value")
+			v = if typeof(cv) == "number" then cv else 1
+		end
 		player:SetAttribute("Combo", c.n)
 		player:SetAttribute("ComboAt", workspace:GetServerTimeNow())
 		PS.addCoins(player, v)
