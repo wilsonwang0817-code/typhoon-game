@@ -11,6 +11,7 @@ local Net = require(script.Parent:WaitForChild("Net"))
 local WorldService = {}
 local PS: any -- PlayerService, injected in start()
 local Raid: any
+local Creatures: any
 local dropCd: { [Player]: number } = {}
 local suitPaid: { [string]: number } = {}
 
@@ -405,14 +406,57 @@ local function stepDrops(dt: number)
 		local d = drops[i]
 		d.vel += Vector3.new(0, -60 * dt, 0)
 		local from = d.part.Position
+		-- gentle homing: curve toward the nearest worthwhile target below the drop
+		local targets: { Vector3 } = {}
+		for _, pl in Players:GetPlayers() do
+			if pl ~= d.owner then
+				local r = PS.getRoot(pl)
+				if r then
+					local myPlot = PS.plotOf(d.owner)
+					if PS.attrN(pl, "CarryCount", 0) > 0 or (myPlot and PS.inZone(myPlot, r.Position)) then
+						table.insert(targets, r.Position)
+					end
+				end
+			end
+		end
+		if Creatures then
+			Creatures.targets(targets)
+		end
+		for _, n in npcs do
+			if n.fall <= 0 then
+				table.insert(targets, n.root.Position + Vector3.new(0, 7.5, 0))
+			end
+		end
+		local best, bd = nil, Config.DropHoming
+		for _, tp in targets do
+			if tp.Y < from.Y + 1 then
+				local hd = Vector3.new(tp.X - from.X, 0, tp.Z - from.Z).Magnitude
+				if hd < bd then
+					bd = hd
+					best = tp
+				end
+			end
+		end
+		if best then
+			local to = Vector3.new(best.X - from.X, 0, best.Z - from.Z)
+			if to.Magnitude > 0.2 then
+				local hs = math.max(16, Vector3.new(d.vel.X, 0, d.vel.Z).Magnitude)
+				local want = to.Unit * hs
+				local k = math.min(1, dt * 5)
+				d.vel = Vector3.new(d.vel.X + (want.X - d.vel.X) * k, d.vel.Y, d.vel.Z + (want.Z - d.vel.Z) * k)
+			end
+		end
 		local move = d.vel * dt
 		local done = false
+		if Creatures and Creatures.dropHit(d.owner, from) then
+			done = true
+		end
 		local big = false
 		-- other pigeons
 		for _, pl in Players:GetPlayers() do
 			if pl ~= d.owner then
 				local r = PS.getRoot(pl)
-				if r and (r.Position - from).Magnitude < 3 then
+				if not done and r and (r.Position - from).Magnitude < Config.DropHitRadius then
 					Net.say("SPLAT!", r.Position + Vector3.new(0, 3.5, 0), Color3.fromRGB(255, 255, 255))
 					PS.hit(pl, "splat", nil)
 					done = true
@@ -710,9 +754,10 @@ local function stepExtraFood(dt: number)
 	end
 end
 
-function WorldService.start(playerService: any, raidService: any)
+function WorldService.start(playerService: any, raidService: any, creatureService: any)
 	PS = playerService
 	Raid = raidService
+	Creatures = creatureService
 	folder("Food")
 	folder("NPCs")
 	folder("Traffic")

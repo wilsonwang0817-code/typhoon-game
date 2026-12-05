@@ -76,7 +76,7 @@ end
 
 ------------------------------------------------------------------ wings
 type Joint = { w: Weld, base: CFrame }
-type Anim = { last: Vector3, phase: number, joints: { [string]: Joint }, rainbow: { BasePart }? }
+type Anim = { last: Vector3, phase: number, joints: { [string]: Joint }, rainbow: { BasePart }?, scale: number }
 local anims: { [Model]: Anim } = {}
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -95,14 +95,16 @@ local function setup(m: Model): Anim?
 	if not root then
 		return nil
 	end
+	local sc = m:GetAttribute("Scale")
+	local scale = if typeof(sc) == "number" then sc else 1
 	local joints = {}
 	for name, base in BASE do
 		local w = root:FindFirstChild(name)
 		if w and w:IsA("Weld") then
-			joints[name] = { w = w, base = base }
+			joints[name] = { w = w, base = CFrame.new(base.Position * scale) * base.Rotation }
 		end
 	end
-	local a: Anim = { last = root.Position, phase = math.random() * 6, joints = joints, rainbow = nil }
+	local a: Anim = { last = root.Position, phase = math.random() * 6, joints = joints, rainbow = nil, scale = scale }
 	if m:GetAttribute("Rainbow") then
 		local parts = {}
 		for _, n in { "Body", "Head", "ArmL", "ArmR", "HandPartL", "HandPartR", "Tail" } do
@@ -152,7 +154,7 @@ local function pose(a: Anim, mode: string, flapping: boolean, diving: boolean, b
 	local function apply(name: string, yaw: number, roll: number, twist: number, o: Vector3)
 		local j = a.joints[name]
 		if j then
-			local target = j.base * CFrame.new(o) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, roll) * CFrame.Angles(twist, 0, 0)
+			local target = j.base * CFrame.new(o * a.scale) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, roll) * CFrame.Angles(twist, 0, 0)
 			j.w.C0 = j.w.C0:Lerp(target, k)
 		end
 	end
@@ -241,9 +243,10 @@ function Visuals.start(Flight)
 			elseif m.Name == "Carried" then
 				pose(a, "air", true, false, 0, dt * 0.8)
 			else
-				local hit = workspace:Raycast(pos, Vector3.new(0, -2.6, 0), rayParams)
+				local hit = workspace:Raycast(pos, Vector3.new(0, -2.6 * a.scale, 0), rayParams)
 				local horiz = Vector3.new(vel.X, 0, vel.Z).Magnitude
-				local mode = (root.Anchored or (hit and horiz < 30 and math.abs(vel.Y) < 4)) and "ground" or "air"
+				local still = horiz < 2 and math.abs(vel.Y) < 2
+				local mode = if root.Anchored then ((still and (hit ~= nil or m.Name ~= "Creature")) and "ground" or "air") else ((hit and horiz < 30 and math.abs(vel.Y) < 4) and "ground" or "air")
 				pose(a, mode, vel.Y > 3 or (mode == "air" and horiz < 26), vel.Y < -25, 0, dt)
 			end
 			if a.rainbow then
@@ -255,6 +258,23 @@ function Visuals.start(Flight)
 		for m in anims do
 			if not m.Parent then
 				anims[m] = nil
+			end
+		end
+		for _, folderName in { "Creatures", "Guards" } do
+			local f = workspace:FindFirstChild(folderName)
+			if f then
+				for _, m in f:GetChildren() do
+					local r = m:IsA("Model") and m.PrimaryPart
+					local g = r and r:FindFirstChild("HP")
+					local lbl = g and g:FindFirstChild("Name")
+					if g and lbl and lbl:IsA("TextLabel") and not g:GetAttribute("Done") then
+						local k = g:GetAttribute("Kind")
+						if typeof(k) == "string" then
+							lbl.Text = Config.T("c_" .. k)
+						end
+						g:SetAttribute("Done", true)
+					end
+				end
 			end
 		end
 		local food = workspace:FindFirstChild("Food")

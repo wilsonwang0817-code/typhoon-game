@@ -191,9 +191,11 @@ function HUD.start(Flight, Interact)
 	local bStore = button(menu, Config.T("btnStore"), Color3.fromRGB(140, 230, 150), 150)
 	bStore.LayoutOrder = 2
 	local bLock = button(menu, Config.T("btnLock"), Color3.fromRGB(150, 205, 255), 150)
-	bLock.LayoutOrder = 3
+	bLock.LayoutOrder = 4
 	local bGift = button(menu, Config.T("btnGift"), Color3.fromRGB(255, 170, 200), 150)
-	bGift.LayoutOrder = 4
+	bGift.LayoutOrder = 5
+	local bGuards = button(menu, Config.T("btnGuards"), Color3.fromRGB(255, 196, 140), 150)
+	bGuards.LayoutOrder = 3
 
 	-- objective arrow (home when carrying, cage during a raid)
 	local arrow = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(80, 70), Visible = false }, gui)
@@ -350,6 +352,41 @@ function HUD.start(Flight, Interact)
 		refresh()
 	end
 
+	local function openGuards()
+		local buttons: { [string]: TextButton } = {}
+		local function refresh()
+			local raw = player:GetAttribute("Guards")
+			local owned = if typeof(raw) == "string" and raw ~= "" then string.split(raw, ",") else {}
+			local active = player:GetAttribute("Guard")
+			for _, c in Config.Creatures do
+				local b = buttons[c.key]
+				if b then
+					if active == c.key then
+						b.Text = Config.T("guardOn")
+						b.BackgroundColor3 = Color3.fromRGB(140, 230, 150)
+					elseif table.find(owned, c.key) then
+						b.Text = Config.T("guardSet")
+						b.BackgroundColor3 = TAXI
+					else
+						b.Text = Config.T("guardLocked")
+						b.BackgroundColor3 = Color3.fromRGB(225, 228, 232)
+					end
+				end
+			end
+		end
+		openModal(Config.T("guardsTitle"), Config.T("guardsBody"), function(area)
+			for i, c in Config.Creatures do
+				local _, b = row(area, i, Config.T("c_" .. c.key), Config.T("c_" .. c.key .. "_d"))
+				buttons[c.key] = b
+				b.Activated:Connect(function()
+					local remote = Remotes:WaitForChild("SetGuard") :: RemoteEvent
+					remote:FireServer(c.key)
+				end)
+			end
+		end, refresh)
+		refresh()
+	end
+	bGuards.Activated:Connect(openGuards)
 	bUp.Activated:Connect(openUpgrades)
 	bStore.Activated:Connect(openStore)
 	bGift.Activated:Connect(function()

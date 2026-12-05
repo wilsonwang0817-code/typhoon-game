@@ -80,6 +80,27 @@ local function carryCap(player: Player): number
 end
 PlayerService.carryCap = carryCap
 
+local function ownedGuards(player: Player): { string }
+	local raw = player:GetAttribute("Guards")
+	if typeof(raw) ~= "string" or raw == "" then
+		return {}
+	end
+	return string.split(raw, ",")
+end
+
+function PlayerService.unlockGuard(player: Player, key: string): boolean
+	local list = ownedGuards(player)
+	if table.find(list, key) then
+		return false
+	end
+	table.insert(list, key)
+	player:SetAttribute("Guards", table.concat(list, ","))
+	if (player:GetAttribute("Guard") or "") == "" then
+		player:SetAttribute("Guard", key)
+	end
+	return true
+end
+
 function PlayerService.addCoins(player: Player, n: number)
 	local c = attrN(player, "Coins", 0) + n
 	player:SetAttribute("Coins", c)
@@ -493,7 +514,15 @@ local function saveData(player: Player)
 	if not store then
 		return
 	end
-	local data = { coins = attrN(player, "Coins", 0), up = {}, birds = {}, lastDay = player:GetAttribute("LastDay"), streak = attrN(player, "Streak", 0) }
+	local data = {
+		coins = attrN(player, "Coins", 0),
+		up = {},
+		birds = {},
+		lastDay = player:GetAttribute("LastDay"),
+		streak = attrN(player, "Streak", 0),
+		guards = ownedGuards(player),
+		guard = player:GetAttribute("Guard") or "",
+	}
 	for _, u in Config.Upgrades do
 		data.up[u.key] = attrN(player, "Up_" .. u.key, 0)
 	end
@@ -533,6 +562,16 @@ local function onPlayerAdded(player: Player)
 	player:SetAttribute("CarryCount", 0)
 	player:SetAttribute("Income", 0)
 	player:SetAttribute("GiftAt", now() + Config.GiftEvery)
+	local guardList = {}
+	if typeof(data.guards) == "table" then
+		for _, g in data.guards do
+			if typeof(g) == "string" and Config.Creature(g) then
+				table.insert(guardList, g)
+			end
+		end
+	end
+	player:SetAttribute("Guards", table.concat(guardList, ","))
+	player:SetAttribute("Guard", if typeof(data.guard) == "string" and table.find(guardList, data.guard) then data.guard else "")
 	-- daily login streak (UTC days)
 	local today = math.floor(os.time() / 86400)
 	local yesterday = today - 1
@@ -722,6 +761,58 @@ function PlayerService.start(services: any)
 	interact.OnServerEvent:Connect(onInteract)
 	upgrade.OnServerEvent:Connect(onUpgrade)
 	lock.OnServerEvent:Connect(onLock)
+	local setGuard = R:WaitForChild("SetGuard") :: RemoteEvent
+	setGuard.OnServerEvent:Connect(function(player: Player, key: any)
+		if typeof(key) == "string" and table.find(ownedGuards(player), key) then
+			player:SetAttribute("Guard", key)
+			Net.toast(player, "tGuardSet", "c_" .. key)
+		end
+	end)
+	local peck = R:WaitForChild("Peck") :: RemoteEvent
+	local peckAt: { [Player]: number } = {}
+	peck.OnServerEvent:Connect(function(player: Player)
+		if (peckAt[player] or 0) > os.clock() then
+			return
+		end
+		peckAt[player] = os.clock() + Config.PeckCooldown
+		local root = PlayerService.getRoot(player)
+		if not root then
+			return
+		end
+		local pos = root.Position
+		local look = root.CFrame.LookVector
+		local fwd = Vector3.new(look.X, 0, look.Z)
+		fwd = if fwd.Magnitude > 0.05 then fwd.Unit else Vector3.new(0, 0, -1)
+		local dmg = Config.PeckDamage + Config.PeckPerLevel * attrN(player, "Up_beak", 0)
+		if deps.Creatures and deps.Creatures.damageNear(player, pos, fwd, Config.PeckRange, dmg) then
+			return
+		end
+		-- other pigeons: only thieves carrying birds, or anyone intruding on your coop
+		local myPlot = PlayerService.plotOf(player)
+		for _, other in Players:GetPlayers() do
+			local r = if other ~= player then PlayerService.getRoot(other) else nil
+			if r then
+				local d = r.Position - pos
+				if d.Magnitude < Config.PeckRange and (d.Magnitude < 3 or fwd:Dot(d.Unit) > 0.2) then
+					local intruding = myPlot ~= nil and inZone(myPlot, r.Position)
+					if attrN(other, "CarryCount", 0) > 0 or intruding then
+						PlayerService.hit(other, "peck", fwd)
+						Net.say("PECK!", r.Position + Vector3.new(0, 3.5, 0), Color3.fromRGB(255, 160, 90))
+						return
+					end
+				end
+			end
+		end
+		-- the raid padlock
+		if deps.Raid and workspace:GetAttribute("RaidState") == "active" then
+			local city = workspace:FindFirstChild("City")
+			local pc = city and city:FindFirstChild("PestControl")
+			local lock = pc and pc:FindFirstChild("Padlock")
+			if lock and lock:IsA("BasePart") and (lock.Position - pos).Magnitude < Config.PeckRange + 6 then
+				deps.Raid.peck(player)
+			end
+		end
+	end)
 	local gift = R:WaitForChild("Gift") :: RemoteEvent
 	gift.OnServerEvent:Connect(function(player: Player)
 		if now() < attrN(player, "GiftAt", math.huge) then

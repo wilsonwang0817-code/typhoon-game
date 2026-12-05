@@ -47,6 +47,23 @@ local driveRot: AlignOrientation? = nil
 local castParams = RaycastParams.new()
 castParams.FilterType = Enum.RaycastFilterType.Exclude
 
+-- air-drop landing reticle (local only)
+local reticle = Instance.new("Part")
+reticle.Name = "DropReticle"
+reticle.Anchored = true
+reticle.CanCollide = false
+reticle.CanQuery = false
+reticle.CanTouch = false
+reticle.CastShadow = false
+reticle.Shape = Enum.PartType.Cylinder
+reticle.Material = Enum.Material.Neon
+reticle.Size = Vector3.new(0.15, 4.5, 4.5)
+reticle.Transparency = 1
+reticle.Parent = camera
+local reticleParams = RaycastParams.new()
+reticleParams.FilterType = Enum.RaycastFilterType.Exclude
+local peckReady = 0
+
 local camPos = Vector3.new(0, 20, 40)
 local look = Vector3.zero
 local gamepad = Vector2.zero
@@ -189,6 +206,74 @@ local function poop()
 	poopRemote:FireServer(v)
 end
 
+local function peck()
+	if not root or os.clock() < peckReady then
+		return
+	end
+	peckReady = os.clock() + Config.PeckCooldown
+	local remote = Remotes:WaitForChild("Peck") :: RemoteEvent
+	remote:FireServer()
+	-- little lunge forward
+	if st.mode == "air" then
+		st.speed += 14
+	else
+		groundMove(fwd() * 3)
+	end
+	if Flight.puff then
+		Flight.puff(st.pos + fwd() * 2.2 + Vector3.new(0, 1.2, 0), 3)
+	end
+end
+
+local function updateReticle()
+	local show = false
+	if st.mode == "air" and root then
+		local p = st.pos - Vector3.new(0, 1.4, 0)
+		local v = fwd() * st.speed * 0.8 + Vector3.new(0, math.min(st.vy, 0) - 4, 0)
+		local land: Vector3? = nil
+		for _ = 1, 70 do
+			v += Vector3.new(0, -60 * 0.05, 0)
+			local seg = v * 0.05
+			local hit = workspace:Raycast(p, seg, reticleParams)
+			if hit then
+				land = hit.Position
+				break
+			end
+			p += seg
+		end
+		if land and st.pos.Y - land.Y > 5 then
+			show = true
+			reticle.CFrame = CFrame.new(land + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+			-- red when something worth hitting is under it
+			local onTarget = false
+			for _, n in { "Creatures", "NPCs" } do
+				local f = workspace:FindFirstChild(n)
+				if f and not onTarget then
+					for _, m in f:GetChildren() do
+						if m:IsA("Model") and m.PrimaryPart and Vector3.new(m.PrimaryPart.Position.X - land.X, 0, m.PrimaryPart.Position.Z - land.Z).Magnitude < 5 then
+							onTarget = true
+							break
+						end
+					end
+				end
+			end
+			if not onTarget then
+				for _, other in Players:GetPlayers() do
+					local ch = other.Character
+					if other ~= player and ch and ch.PrimaryPart and Vector3.new(ch.PrimaryPart.Position.X - land.X, 0, ch.PrimaryPart.Position.Z - land.Z).Magnitude < 5 then
+						onTarget = true
+						break
+					end
+				end
+			end
+			reticle.Color = onTarget and Color3.fromRGB(255, 70, 60) or Color3.fromRGB(255, 255, 255)
+			reticle.Transparency = onTarget and 0.2 or 0.55
+		end
+	end
+	if not show then
+		reticle.Transparency = 1
+	end
+end
+
 local function step(dt: number)
 	if not root or not root.Parent or not drivePos or not driveRot then
 		return
@@ -295,6 +380,7 @@ local function step(dt: number)
 	camera.CFrame = CFrame.lookAt(camPos, look)
 	local fov = air and (70 + math.max(0, st.speed - F.BaseSpeed) * 0.35) or 66
 	camera.FieldOfView += (fov - camera.FieldOfView) * math.min(1, dt * 3)
+	updateReticle()
 end
 
 local function setup(ch: Model)
@@ -349,6 +435,12 @@ local function bindActions()
 		end
 		return Enum.ContextActionResult.Sink
 	end, true, 3000, Enum.KeyCode.F, Enum.KeyCode.ButtonR1)
+	ContextActionService:BindActionAtPriority("PB_Peck", function(_, s)
+		if s == B then
+			peck()
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, 3000, Enum.KeyCode.R, Enum.KeyCode.ButtonB)
 	ContextActionService:BindActionAtPriority("PB_Interact", function(_, s)
 		if s == B and Flight.onInteract then
 			Flight.onInteract()
@@ -366,6 +458,8 @@ local function bindActions()
 	ContextActionService:SetTitle("PB_Dive", Config.T("btnDive"))
 	ContextActionService:SetTitle("PB_Poop", Config.T("btnDrop"))
 	ContextActionService:SetTitle("PB_Interact", Config.T("btnInteract"))
+	ContextActionService:SetTitle("PB_Peck", Config.T("btnPeck"))
+	ContextActionService:SetPosition("PB_Peck", UDim2.new(1, -310, 1, -225))
 	ContextActionService:SetTitle("PB_Coo", Config.T("btnCoo"))
 	ContextActionService:SetPosition("PB_Flap", UDim2.new(1, -120, 1, -130))
 	ContextActionService:SetPosition("PB_Dive", UDim2.new(1, -210, 1, -80))

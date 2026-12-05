@@ -43,6 +43,12 @@
         },
         "Gift": {
           "$className": "RemoteEvent"
+        },
+        "Peck": {
+          "$className": "RemoteEvent"
+        },
+        "SetGuard": {
+          "$className": "RemoteEvent"
         }
       }
     },

@@ -64,6 +64,7 @@ Config.Upgrades = {
 	{ key = "wing", max = 5, base = 90, growth = 3 },
 	{ key = "slots", max = 6, base = 200, growth = 2.6 },
 	{ key = "carry", max = 2, base = 600, growth = 8 },
+	{ key = "beak", max = 5, base = 150, growth = 2.8 },
 }
 Config.BaseSlots = 6
 Config.MaxSlots = 12
@@ -115,12 +116,44 @@ Config.ProtectRatio = 3 -- nor can coops earning 3x less than the thief
 Config.RaidLuckSeconds = 180 -- winning a raid gives everyone free Server Luck
 Config.VIPMult = 1.5
 
+-- Combat
+Config.PeckDamage = 10
+Config.PeckPerLevel = 5 -- per "beak" upgrade level
+Config.PeckRange = 8
+Config.PeckCooldown = 0.45
+Config.DropDamage = 15
+Config.DropHoming = 12 -- air drops curve toward targets within this many studs
+Config.DropHitRadius = 4
+
+-- Creatures you can defeat and recruit as coop guards. Ordered easy -> hard.
+-- hp = health when challenged, range/cd = how they attack, guardRange/guardCd = as a coop guard,
+-- flies = can chase pigeons in the air, scale = model size, reward = coins for helping defeat it.
+Config.Creatures = {
+	{ key = "rat", hp = 50, speed = 16, range = 5, cd = 1.8, guardRange = 7, guardCd = 2.0, flies = false, reward = 120 },
+	{ key = "raccoon", hp = 110, speed = 18, range = 6, cd = 1.6, guardRange = 8, guardCd = 1.6, flies = false, reward = 300 },
+	{ key = "goose", hp = 200, speed = 20, range = 7, cd = 1.3, guardRange = 10, guardCd = 1.2, flies = false, reward = 700 },
+	{ key = "crow", hp = 160, speed = 34, range = 6, cd = 1.4, guardRange = 10, guardCd = 1.4, flies = true, scale = 1.3, reward = 600 },
+	{ key = "seagull", hp = 260, speed = 40, range = 7, cd = 1.2, guardRange = 12, guardCd = 1.1, flies = true, scale = 1.6, reward = 1500 },
+	{ key = "hawk", hp = 600, speed = 52, range = 9, cd = 1.0, guardRange = 16, guardCd = 0.9, flies = true, scale = 2.4, reward = 5000 },
+}
+Config.CreatureRespawn = 90
+Config.GuardShare = 0.15 -- deal at least this share of a creature's health to recruit it
+
+function Config.Creature(key: string)
+	for _, c in Config.Creatures do
+		if c.key == key then
+			return c
+		end
+	end
+	return nil
+end
+
 local S = {}
 S.en = {
 	title = "Pigeon Empire",
 	welcomeTitle = "Build your pigeon empire!",
 	welcomeBody = "Fly around the city and recruit wild pigeons. Bring them home to your rooftop coop, where they earn coins every second. Rare pigeons hide on high rooftops. Steal from other coops, guard your own, and team up when Pest Control raids the city.",
-	welcomeKeys = "Space take off / flap · A/D turn · W/S speed · Shift dive · E interact · F air drop · Q coo",
+	welcomeKeys = "Space take off / flap · A/D turn · W/S speed · Shift dive · E interact · R peck · F air drop · Q coo",
 	play = "Let's fly!",
 	coins = "%s",
 	perSec = "+%s/s",
@@ -185,6 +218,30 @@ S.en = {
 	tGift = "Free gift: +%s coins",
 	tDaily = "Day %d login bonus: +%s coins",
 	tRaidLuck = "Raid won! Free Server Luck x2 for everyone",
+	up_beak = "Sharp beak",
+	up_beak_d = "+5 peck damage per level",
+	btnPeck = "Peck",
+	btnGuards = "Guards",
+	guardsTitle = "Coop guards",
+	guardsBody = "Defeat creatures around the city to tame them. Station one at your coop and it attacks anyone who comes to steal.",
+	guardOn = "On duty",
+	guardSet = "Station",
+	guardLocked = "Not tamed",
+	tTamed = "You tamed a %s! Station it from the Guards menu",
+	tGuardSet = "%s is now guarding your coop",
+	tDefeated = "%s defeated! +%s coins",
+	c_rat = "Rat",
+	c_rat_d = "Lives by the trash cans. As a guard: nips thieves on your deck",
+	c_raccoon = "Raccoon",
+	c_raccoon_d = "Prowls a sidewalk near a coop tower. As a guard: faster, longer reach",
+	c_goose = "Goose",
+	c_goose_d = "Rules the park. As a guard: big honking knockbacks",
+	c_crow = "Crow",
+	c_crow_d = "Nests on a rooftop. As a guard: chases thieves into the air",
+	c_seagull = "Seagull",
+	c_seagull_d = "Circles a high roof. As a guard: fast flyer with long reach",
+	c_hawk = "Hawk",
+	c_hawk_d = "The boss of the tallest tower. As a guard: almost nobody gets out with your pigeons",
 	raidWarn = "PEST CONTROL RAID in %ds",
 	raidActive = "RAID! Break the cage lock · %ds",
 	raidWin = "The flock broke free! Pigeons are returning home",
@@ -221,7 +278,7 @@ S.zh = {
 	title = "鴿子帝國",
 	welcomeTitle = "打造你的鴿子帝國！",
 	welcomeBody = "在城市裡飛來飛去招募野鴿，把牠們帶回你的屋頂鴿舍，牠們每秒都會幫你賺錢。稀有的鴿子常躲在高樓屋頂。偷別人的鴿子、守好自己的鴿舍；PEST CONTROL 來掃蕩時，跟大家合作打破鳥籠！",
-	welcomeKeys = "空白鍵 起飛／拍翅 · A／D 轉彎 · W／S 加減速 · Shift 俯衝 · E 互動 · F 空投 · Q 咕咕",
+	welcomeKeys = "空白鍵 起飛／拍翅 · A／D 轉彎 · W／S 加減速 · Shift 俯衝 · E 互動 · R 啄 · F 空投 · Q 咕咕",
 	play = "起飛！",
 	coins = "%s",
 	perSec = "+%s/秒",
@@ -286,6 +343,30 @@ S.zh = {
 	tGift = "免費禮物：+%s 金幣",
 	tDaily = "第 %d 天登入獎勵：+%s 金幣",
 	tRaidLuck = "掃蕩勝利！全伺服器免費幸運 x2",
+	up_beak = "尖嘴",
+	up_beak_d = "每級啄擊傷害 +5",
+	btnPeck = "啄",
+	btnGuards = "保鑣",
+	guardsTitle = "鴿舍保鑣",
+	guardsBody = "打敗城市裡的生物就能收服牠們。派一隻駐守你的鴿舍，有人來偷就會攻擊對方。",
+	guardOn = "值勤中",
+	guardSet = "派駐",
+	guardLocked = "尚未收服",
+	tTamed = "你收服了 %s！到保鑣選單派駐",
+	tGuardSet = "%s 開始守護你的鴿舍",
+	tDefeated = "打敗了 %s！+%s 金幣",
+	c_rat = "老鼠",
+	c_rat_d = "住在垃圾桶附近。當保鑣：會咬甲板上的小偷",
+	c_raccoon = "浣熊",
+	c_raccoon_d = "在某座鴿舍塔附近的人行道遊蕩。當保鑣：更快、攻擊範圍更大",
+	c_goose = "鵝",
+	c_goose_d = "公園的霸主。當保鑣：大聲叫、把小偷撞得很遠",
+	c_crow = "烏鴉",
+	c_crow_d = "在某棟屋頂築巢。當保鑣：會飛上天追小偷",
+	c_seagull = "海鷗",
+	c_seagull_d = "在高樓頂盤旋。當保鑣：飛得快、攻擊範圍大",
+	c_hawk = "老鷹",
+	c_hawk_d = "最高那棟樓的頭目。當保鑣：幾乎沒人能帶著你的鴿子逃走",
 	raidWarn = "PEST CONTROL 掃蕩倒數 %d 秒",
 	raidActive = "掃蕩中！打破鳥籠的鎖 · %d 秒",
 	raidWin = "鴿群逃出來了！鴿子正在飛回家",
