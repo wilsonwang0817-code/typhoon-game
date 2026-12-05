@@ -40,6 +40,11 @@ Flight.say = nil :: ((string, Vector3, Color3?) -> ())?
 Flight.puff = nil :: ((Vector3, number) -> ())?
 Flight.toast = nil :: ((string) -> ())?
 Flight.onInteract = nil :: (() -> ())?
+Flight.audio = nil :: any
+local shakeAmt = 0
+function Flight.shake(amount: number)
+	shakeAmt = math.max(shakeAmt, amount)
+end
 
 local root: BasePart? = nil
 local drivePos: AlignPosition? = nil
@@ -63,6 +68,7 @@ reticle.Parent = camera
 local reticleParams = RaycastParams.new()
 reticleParams.FilterType = Enum.RaycastFilterType.Exclude
 local peckReady = 0
+local wasDiving = false
 
 local camPos = Vector3.new(0, 20, 40)
 local look = Vector3.zero
@@ -91,6 +97,7 @@ local function puff(n: number)
 end
 
 local function bonk()
+	Flight.shake(0.5)
 	st.stun = 0.45
 	st.speed = math.min(st.speed, 14)
 	st.vy = math.max(st.vy, 5)
@@ -100,10 +107,14 @@ end
 
 local function land(vy: number)
 	st.mode = "ground"
+	if Flight.audio then
+		Flight.audio.play("land", nil, 1, 0.2)
+	end
 	if vy < -40 then
 		say("SPLAT!")
 		st.stun = 1
 		puff(10)
+		Flight.shake(0.6)
 	end
 	st.vy = 0
 	st.speed = 0
@@ -309,6 +320,9 @@ local function step(dt: number)
 			st.flapT = 0.3
 			st.flapA = 1
 			puff(3)
+			if Flight.audio then
+				Flight.audio.play("flap", nil, 0.9)
+			end
 		end
 	else
 		st.yaw += turn * F.TurnAir * dt * ctrl
@@ -336,6 +350,9 @@ local function step(dt: number)
 			end
 			st.flapT = 0.28
 			st.flapA = 1
+			if Flight.audio then
+				Flight.audio.play("flap", nil, 1, 0.12)
+			end
 		end
 		st.vy -= F.Gravity * dt
 		if st.dive then
@@ -348,7 +365,12 @@ local function step(dt: number)
 			st.speed = math.clamp(st.speed, F.MinSpeed * slow, pull and diveMax or maxSpeed)
 		end
 		st.sta = math.min(100, st.sta + F.StaminaAir * dt)
-		airMove(fwd() * st.speed * dt + Vector3.new(0, st.vy * dt, 0))
+		local wind = workspace:GetAttribute("Wind")
+		local drift = if typeof(wind) == "Vector3" then wind * dt else Vector3.zero
+		airMove(fwd() * st.speed * dt + Vector3.new(0, st.vy * dt, 0) + drift)
+		if st.dive and not wasDiving and Flight.audio then
+			Flight.audio.play("dive", nil, 1)
+		end
 		if st.pos.Y > F.Ceiling then
 			st.pos = Vector3.new(st.pos.X, F.Ceiling, st.pos.Z)
 			st.vy = math.min(st.vy, 0)
@@ -377,10 +399,20 @@ local function step(dt: number)
 	end
 	camPos = camPos:Lerp(want, math.min(1, dt * (air and 5 or 7)))
 	look = look:Lerp(st.pos + f * 10 + Vector3.new(0, 2, 0), math.min(1, dt * 8))
-	camera.CFrame = CFrame.lookAt(camPos, look)
+	local cf2 = CFrame.lookAt(camPos, look)
+	if shakeAmt > 0.01 then
+		shakeAmt = math.max(0, shakeAmt - dt * 1.8)
+		local a = shakeAmt
+		cf2 *= CFrame.new((math.random() - 0.5) * a, (math.random() - 0.5) * a, 0) * CFrame.Angles(0, 0, (math.random() - 0.5) * a * 0.05)
+	end
+	camera.CFrame = cf2
 	local fov = air and (70 + math.max(0, st.speed - F.BaseSpeed) * 0.35) or 66
 	camera.FieldOfView += (fov - camera.FieldOfView) * math.min(1, dt * 3)
 	updateReticle()
+	wasDiving = st.dive
+	if Flight.audio then
+		Flight.audio.loop("steps", st.mode == "ground" and math.abs(st.speed) > 1)
+	end
 end
 
 local function setup(ch: Model)
@@ -522,6 +554,7 @@ function Flight.start()
 		st.vy = kind == "car" and 26 or 22
 		st.speed = 16
 		st.stun = kind == "car" and 0.8 or 0.6
+		Flight.shake(kind == "car" and 1.2 or 0.8)
 		if dir then
 			st.pos += dir * 3
 		end

@@ -48,14 +48,18 @@ Config.Breeds = {
 	golden = { rarity = 5, body = Color3.fromRGB(240, 196, 70), neck = Color3.fromRGB(220, 150, 40), crest = true },
 	royal = { rarity = 5, body = Color3.fromRGB(110, 70, 170), neck = Color3.fromRGB(230, 190, 60), crown = true },
 	cosmic = { rarity = 6, body = Color3.fromRGB(30, 30, 60), neck = Color3.fromRGB(120, 60, 220), crown = true, glow = true },
+	-- event-only breeds (never in normal spawns)
+	dove = { rarity = 4, body = Color3.fromRGB(252, 252, 250), neck = Color3.fromRGB(245, 245, 240), fan = true, event = true },
+	storm = { rarity = 5, body = Color3.fromRGB(70, 82, 104), neck = Color3.fromRGB(90, 220, 255), crest = true, glow = true, glowColor = Color3.fromRGB(90, 220, 255), event = true },
 }
-Config.BreedOrder = { "street", "rock", "homer", "tumbler", "fantail", "jacobin", "pouter", "crowned", "golden", "royal", "cosmic" }
+Config.BreedOrder = { "street", "rock", "homer", "tumbler", "fantail", "jacobin", "pouter", "crowned", "golden", "royal", "cosmic", "dove", "storm" }
 
 -- Mutations multiply income. chance = base chance per spawn (luck multiplies it).
 Config.Mutations = {
 	{ key = "gold", mult = 2, chance = 0.04 },
 	{ key = "neon", mult = 3, chance = 0.015 },
 	{ key = "rainbow", mult = 5, chance = 0.004 },
+	{ key = "soaked", mult = 2.5, chance = 0 }, -- only from the typhoon event
 }
 
 -- Upgrades bought with coins. cost(level) = base * growth^level.
@@ -137,6 +141,43 @@ Config.Creatures = {
 	{ key = "hawk", hp = 600, speed = 52, range = 9, cd = 1.0, guardRange = 16, guardCd = 0.9, flies = true, scale = 2.4, reward = 5000 },
 }
 Config.CreatureRespawn = 90
+
+-- Rotating server events
+Config.Events = {
+	{ key = "typhoon", dur = 120, weight = 3 },
+	{ key = "golden", dur = 90, weight = 2 },
+	{ key = "breadrain", dur = 60, weight = 2 },
+	{ key = "bosshawk", dur = 150, weight = 1 },
+	{ key = "wedding", dur = 90, weight = 2 },
+}
+Config.EventFirstAt = 75
+Config.EventGap = { 150, 240 }
+Config.SoakChance = 0.05 -- per coop pigeon, every 15 s during a typhoon
+Config.BossHPPerPlayer = 700
+Config.BossReward = 1000
+
+-- Sounds. Built-in Roblox files re-pitched; paste Creator Store IDs ("rbxassetid://123") into
+-- the empty ones (pigeon coo, city ambience, rain, music) or replace any of them.
+Config.Sounds = {
+	flap = { id = "rbxasset://sounds/action_swim.mp3", vol = 0.22, pitch = 1.7 },
+	land = { id = "rbxasset://sounds/action_jump_land.mp3", vol = 0.35, pitch = 1.5 },
+	bonk = { id = "rbxasset://sounds/oof.ogg", vol = 0.45, pitch = 1.35 },
+	hit = { id = "rbxasset://sounds/ouch.ogg", vol = 0.4, pitch = 1.5 },
+	coin = { id = "rbxasset://sounds/volume_slider.ogg", vol = 0.45, pitch = 2.2 },
+	splat = { id = "rbxasset://sounds/impact_water.mp3", vol = 0.45, pitch = 1.8 },
+	thunder = { id = "rbxasset://sounds/impact_explosion_03.mp3", vol = 0.55, pitch = 0.45 },
+	alarm = { id = "rbxasset://sounds/volume_slider.ogg", vol = 0.7, pitch = 0.7 },
+	dive = { id = "rbxasset://sounds/action_falling.ogg", vol = 0.2, pitch = 1.25 },
+	steps = { id = "rbxasset://sounds/action_footsteps_plastic.mp3", vol = 0.25, pitch = 2.2, loop = true },
+	win = { id = "rbxasset://sounds/action_get_up.mp3", vol = 0.45, pitch = 1.5 },
+	coo = { id = "", vol = 0.6, pitch = 1 },
+	city = { id = "", vol = 0.25, pitch = 1, loop = true },
+	rain = { id = "", vol = 0.4, pitch = 1, loop = true },
+	music = { id = "", vol = 0.18, pitch = 1, loop = true },
+}
+Config.ComboWindow = 3.5 -- seconds between pickups to keep a combo
+Config.ComboStep = 0.1 -- +10% per combo step
+Config.ComboMax = 10
 Config.GuardShare = 0.15 -- deal at least this share of a creature's health to recruit it
 
 function Config.Creature(key: string)
@@ -268,6 +309,24 @@ S.en = {
 	m_gold = "Gold",
 	m_neon = "Neon",
 	m_rainbow = "Rainbow",
+	m_soaked = "Soaked",
+	b_dove = "Wedding Dove",
+	b_storm = "Storm Pigeon",
+	c_bosshawk = "Giant Hawk",
+	ev_typhoon = "Typhoon!",
+	ev_typhoon_d = "Strong winds and rain. Storm Pigeons appear on rooftops, and coop pigeons may become Soaked (x2.5)",
+	ev_golden = "Golden Hour",
+	ev_golden_d = "Mutations are 5x more likely",
+	ev_breadrain = "Bread Rain",
+	ev_breadrain_d = "Crumbs are falling all over the city!",
+	ev_bosshawk = "Giant Hawk Attack!",
+	ev_bosshawk_d = "Team up and take it down for a big reward",
+	ev_wedding = "Wedding in the park",
+	ev_wedding_d = "Wedding Doves and rice around the fountain",
+	tEvent = "Event: %s",
+	tBossDown = "The Giant Hawk was defeated! +%s coins",
+	tSoaked = "Your %s got Soaked in the storm! (x2.5)",
+	combo = "COMBO x%d",
 	btnInteract = "Grab",
 	btnDrop = "Drop",
 	btnFlap = "Flap",
@@ -393,6 +452,24 @@ S.zh = {
 	m_gold = "金色",
 	m_neon = "霓虹",
 	m_rainbow = "彩虹",
+	m_soaked = "濕透",
+	b_dove = "婚禮白鴿",
+	b_storm = "暴風鴿",
+	c_bosshawk = "巨鷹",
+	ev_typhoon = "颱風來了！",
+	ev_typhoon_d = "強風暴雨。屋頂會出現暴風鴿，鴿舍裡的鴿子可能變成濕透變種（x2.5）",
+	ev_golden = "黃金時刻",
+	ev_golden_d = "變種機率提高 5 倍",
+	ev_breadrain = "麵包雨",
+	ev_breadrain_d = "全城都在下麵包屑！",
+	ev_bosshawk = "巨鷹來襲！",
+	ev_bosshawk_d = "大家合作打倒牠，有大獎",
+	ev_wedding = "公園婚禮",
+	ev_wedding_d = "噴水池旁出現婚禮白鴿，還有滿地的米",
+	tEvent = "事件：%s",
+	tBossDown = "巨鷹被打倒了！+%s 金幣",
+	tSoaked = "你的 %s 在暴風雨中濕透了！（x2.5）",
+	combo = "連擊 x%d",
 	btnInteract = "抓取",
 	btnDrop = "空投",
 	btnFlap = "拍翅",

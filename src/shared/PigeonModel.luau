@@ -84,6 +84,8 @@ function PigeonModel.build(opts: Opts?): Model
 	if mutation == "gold" then
 		body, neckC, wingC, tipC = Color3.fromRGB(255, 200, 60), Color3.fromRGB(255, 220, 110), Color3.fromRGB(240, 180, 40), Color3.fromRGB(200, 130, 20)
 		mat = Enum.Material.Foil
+	elseif mutation == "soaked" then
+		body, wingC, tipC = darker(body, 0.78):Lerp(Color3.fromRGB(60, 110, 170), 0.25), darker(wingC, 0.75):Lerp(Color3.fromRGB(60, 110, 170), 0.25), darker(tipC, 0.8)
 	end
 
 	local function add(name: string, size: Vector3, color: Color3, offset: CFrame, shape: string?, material: Enum.Material?): Part
@@ -93,7 +95,10 @@ function PigeonModel.build(opts: Opts?): Model
 		return p
 	end
 
-	add("Body", Vector3.new(2.2, 1.9, 3.0), body, CFrame.new(0, 0, 0), "sphere")
+	local bodyPart = add("Body", Vector3.new(2.2, 1.9, 3.0), body, CFrame.new(0, 0, 0), "sphere")
+	if mutation == "soaked" then
+		bodyPart.Reflectance = 0.35
+	end
 	add("Belly", Vector3.new(1.7, 1.4, 2.3), darker(body, 1.15):Lerp(Color3.new(1, 1, 1), 0.35), CFrame.new(0, -0.3, -0.25), "sphere")
 	local neck = add("Neck", Vector3.new(1.35, 1.5, 1.35), neckC, CFrame.new(0, 0.7, -0.95), "sphere")
 	neck.Reflectance = 0.25
@@ -162,7 +167,7 @@ function PigeonModel.build(opts: Opts?): Model
 		end
 		if breed.glow or mutation == "neon" then
 			prim.Material = Enum.Material.Neon
-			prim.Color = breed.glow and Color3.fromRGB(150, 90, 255) or neckC
+			prim.Color = breed.glow and (breed.glowColor or Color3.fromRGB(150, 90, 255)) or neckC
 		end
 		local w1 = Instance.new("Weld")
 		w1.Name = "Wing" .. side

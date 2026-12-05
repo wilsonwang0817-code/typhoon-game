@@ -58,8 +58,8 @@ local function recolor(m: Model, map: { [string]: Color3 })
 end
 
 -- Returns model and the root's height above the ground when standing.
-local function build(kind: string): (Model, number)
-	local def = Config.Creature(kind)
+local function build(kind: string, override: any?): (Model, number)
+	local def = override or Config.Creature(kind)
 	if def and def.flies then
 		local m = PigeonModel.build({ breed = "street" })
 		if kind == "crow" then
@@ -186,6 +186,8 @@ type Wild = {
 	dmg: { [Player]: number },
 	fill: Frame?,
 	lift: number,
+	boss: boolean,
+	onDefeat: ((helpers: { Player }) -> ())?,
 }
 local wilds: { Wild } = {}
 
@@ -216,9 +218,9 @@ local function bestRoof(cx: number, cz: number, spread: number, highest: boolean
 	return best or Vector3.new(cx, 80, cz)
 end
 
-local function addWild(kind: string, home: Vector3)
-	local def = Config.Creature(kind)
-	local m, lift = build(kind)
+local function addWild(kind: string, home: Vector3, override: any?): Wild
+	local def = override or Config.Creature(kind)
+	local m, lift = build(kind, def)
 	m.Name = "Creature"
 	m:SetAttribute("Creature", kind)
 	local w: Wild = {
@@ -237,11 +239,14 @@ local function addWild(kind: string, home: Vector3)
 		dmg = {},
 		fill = nil,
 		lift = lift,
+		boss = override ~= nil,
+		onDefeat = nil,
 	}
 	w.fill = hpBar(m, kind, def.flies and 4 * (def.scale or 1) or 8)
 	m:PivotTo(CFrame.new(w.pos))
 	m.Parent = wildFolder
 	table.insert(wilds, w)
+	return w
 end
 
 local function damage(w: Wild, player: Player, amount: number)
@@ -262,6 +267,23 @@ local function damage(w: Wild, player: Player, amount: number)
 	w.respawnAt = os.clock() + Config.CreatureRespawn
 	w.model.Parent = nil
 	Net.say("DEFEATED!", w.pos + Vector3.new(0, 6, 0), Color3.fromRGB(120, 230, 140))
+	if w.boss then
+		local helpers = {}
+		for p in w.dmg do
+			if p.Parent then
+				table.insert(helpers, p)
+			end
+		end
+		w.model:Destroy()
+		local i = table.find(wilds, w)
+		if i then
+			table.remove(wilds, i)
+		end
+		if w.onDefeat then
+			w.onDefeat(helpers)
+		end
+		return
+	end
 	for p, d in w.dmg do
 		if p.Parent and d >= w.def.hp * Config.GuardShare then
 			PS.addCoins(p, w.def.reward)
@@ -333,8 +355,8 @@ local function stepWild(w: Wild, dt: number, roots: { [Player]: BasePart })
 		end
 		return
 	end
-	local aggro = def.flies and 40 or 24
-	local leash = def.flies and 100 or 55
+	local aggro = def.aggro or (def.flies and 40 or 24)
+	local leash = def.leash or (def.flies and 100 or 55)
 	-- keep or pick a target
 	local t = w.target
 	if t then
@@ -478,6 +500,28 @@ local function syncGuards()
 			g.model:Destroy()
 			guards[p] = nil
 		end
+	end
+end
+
+-- Giant Hawk event boss
+local boss: Wild? = nil
+function Creatures.spawnBoss(hp: number, onDefeat: (helpers: { Player }) -> ())
+	Creatures.despawnBoss()
+	local def = { key = "bosshawk", hp = hp, speed = 46, range = 11, cd = 1.1, flies = true, scale = 4, reward = 0, aggro = 140, leash = 320 }
+	local w = addWild("bosshawk", Vector3.new(0, 150, 0), def)
+	w.onDefeat = onDefeat
+	boss = w
+end
+
+function Creatures.despawnBoss()
+	local b = boss
+	if b then
+		boss = nil
+		local i = table.find(wilds, b)
+		if i then
+			table.remove(wilds, i)
+		end
+		b.model:Destroy()
 	end
 end
 

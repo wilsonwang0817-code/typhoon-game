@@ -31,7 +31,7 @@ end
 local function breedsOf(rarity: number): { string }
 	local out = {}
 	for _, k in Config.BreedOrder do
-		if Config.Breeds[k].rarity == rarity then
+		if Config.Breeds[k].rarity == rarity and not Config.Breeds[k].event then
 			table.insert(out, k)
 		end
 	end
@@ -70,7 +70,8 @@ function WildService.roll(bonus: number, minRarity: number?): Rec
 	local mut = ""
 	for i = #Config.Mutations, 1, -1 do
 		local mu = Config.Mutations[i]
-		if rng:NextNumber() < mu.chance * luck() then
+		local boost = workspace:GetAttribute("MutBoost")
+		if rng:NextNumber() < mu.chance * luck() * (if typeof(boost) == "number" then boost else 1) then
 			mut = mu.key
 			break
 		end
@@ -122,6 +123,22 @@ function WildService.spawnAt(rec: Rec, pos: Vector3, life: number?)
 	m.Parent = folder
 	wild[m] = { rec = rec, born = os.clock(), life = life or Config.Wild.Lifetime }
 	local rarity = Config.Breeds[rec.b].rarity
+	if rarity >= 4 and m.PrimaryPart then
+		-- light beam so rare pigeons can be spotted from far away
+		local beam = Instance.new("Part")
+		beam.Name = "Beam"
+		beam.Anchored = true
+		beam.CanCollide = false
+		beam.CanQuery = false
+		beam.CanTouch = false
+		beam.CastShadow = false
+		beam.Material = Enum.Material.Neon
+		beam.Color = Config.Rarities[rarity].color
+		beam.Transparency = 0.55
+		beam.Size = Vector3.new(1.6, 140, 1.6)
+		beam.CFrame = m.PrimaryPart.CFrame * CFrame.new(0, 71, 0)
+		beam.Parent = m
+	end
 	if rarity >= 5 then
 		for _, p in Players:GetPlayers() do
 			Net.toast(p, "tRareSpawn", rec)

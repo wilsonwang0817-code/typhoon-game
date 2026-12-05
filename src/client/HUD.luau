@@ -2,6 +2,7 @@
 -- so text never overflows fixed boxes on any screen size or language.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -124,7 +125,10 @@ local function num(key: string): number
 	return if typeof(v) == "number" then v else 0
 end
 
-function HUD.start(Flight, Interact)
+local Audio: any = nil
+
+function HUD.start(Flight, Interact, audio)
+	Audio = audio
 	local gui = new("ScreenGui", { Name = "PigeonHUD", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
 	-- one UIScale per top-level element so every element keeps its screen anchor
 	local uiScale = 1
@@ -156,6 +160,29 @@ function HUD.start(Flight, Interact)
 	stroke(coinIcon)
 	local coinText = text(coinPill, { Font = Enum.Font.FredokaOne, TextSize = 28, LayoutOrder = 2 })
 	local incomeText = text(coinPill, { TextSize = 16, TextColor3 = GREEN, LayoutOrder = 3 })
+	local pillScale = new("UIScale", {}, coinPill)
+	local lastCoins = -1
+	local function coinPop(delta: number)
+		pillScale.Scale = 1.15
+		TweenService:Create(pillScale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		local pop = new("TextLabel", {
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, math.random(-30, 30), 0, 50),
+			Size = UDim2.fromOffset(120, 26),
+			Font = Enum.Font.FredokaOne,
+			TextSize = 22,
+			Text = "+" .. Config.Short(delta),
+			TextColor3 = TAXI,
+			TextStrokeTransparency = 0,
+			TextStrokeColor3 = INK,
+			ZIndex = 5,
+		}, top)
+		TweenService:Create(pop, TweenInfo.new(0.9, Enum.EasingStyle.Quad), { Position = pop.Position + UDim2.fromOffset(0, 40), TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		task.delay(1, function()
+			pop:Destroy()
+		end)
+	end
 
 	local raidCard = card(top, { LayoutOrder = 2, BackgroundColor3 = Color3.fromRGB(255, 236, 230), Visible = false })
 	padding(raidCard, 14, 8)
@@ -165,6 +192,12 @@ function HUD.start(Flight, Interact)
 	local raidBar = raidFill.Parent :: Frame
 	raidBar.LayoutOrder = 2
 
+	local eventCard = card(top, { LayoutOrder = 2, BackgroundColor3 = Color3.fromRGB(232, 242, 255), Visible = false })
+	padding(eventCard, 14, 8)
+	vlist(eventCard, 2, Enum.HorizontalAlignment.Center)
+	local eventTitle = text(eventCard, { Font = Enum.Font.FredokaOne, TextSize = 20, TextColor3 = Color3.fromRGB(30, 70, 140), LayoutOrder = 1 })
+	local eventDesc = text(eventCard, { Font = Enum.Font.Gotham, TextSize = 14, TextColor3 = MUTE, LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Center }, UDim.new(0, 360))
+	local comboText = text(top, { Font = Enum.Font.FredokaOne, TextSize = 24, TextColor3 = Color3.fromRGB(255, 120, 60), TextStrokeTransparency = 0, TextStrokeColor3 = PAPER, LayoutOrder = 4, Visible = false })
 	local luckCard = card(top, { LayoutOrder = 3, BackgroundColor3 = Color3.fromRGB(236, 255, 236), Visible = false })
 	padding(luckCard, 12, 6)
 	local luckText = text(luckCard, { TextSize = 15, TextColor3 = Color3.fromRGB(30, 120, 50) })
@@ -234,6 +267,17 @@ function HUD.start(Flight, Interact)
 			args[i] = translateArg(args[i])
 		end
 		showToast(Config.T(k, table.unpack(args, 1, args.n)), 3.2)
+		if k == "tStolenFrom" then
+			if Audio then
+				Audio.play("alarm", nil, 1.4)
+				task.delay(0.15, Audio.play, "alarm", nil, 1.7)
+			end
+			Flight.shake(0.6)
+		elseif k == "tDeposit" or k == "tTamed" or k == "tUpgraded" or k == "tBossDown" then
+			if Audio then
+				Audio.play("win", nil, 1)
+			end
+		end
 	end)
 
 	-- modal
@@ -450,7 +494,28 @@ function HUD.start(Flight, Interact)
 		end
 		acc = 0
 		local t = workspace:GetServerTimeNow()
-		coinText.Text = Config.Short(num("Coins"))
+		local coinsNow = num("Coins")
+		coinText.Text = Config.Short(coinsNow)
+		if lastCoins >= 0 and coinsNow > lastCoins then
+			coinPop(coinsNow - lastCoins)
+		end
+		lastCoins = coinsNow
+		local combo = num("Combo")
+		local comboAge = t - num("ComboAt")
+		comboText.Visible = combo >= 2 and comboAge < Config.ComboWindow
+		if comboText.Visible then
+			comboText.Text = Config.T("combo", combo)
+		end
+		local ev = workspace:GetAttribute("Event")
+		if typeof(ev) == "string" and ev ~= "" then
+			local ends = workspace:GetAttribute("EventEndsAt")
+			local secs = math.max(0, math.ceil((if typeof(ends) == "number" then ends else t) - t))
+			eventCard.Visible = true
+			eventTitle.Text = Config.T("ev_" .. ev) .. string.format("  %d:%02d", secs // 60, secs % 60)
+			eventDesc.Text = Config.T("ev_" .. ev .. "_d")
+		else
+			eventCard.Visible = false
+		end
 		incomeText.Text = Config.T("perSec", Config.Short(num("Income")))
 		local cap = Config.BaseCarry + num("Up_carry") + (player:GetAttribute("Bag") and 1 or 0)
 		carryText.Text = Config.T("carry", num("CarryCount"), cap)

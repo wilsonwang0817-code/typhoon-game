@@ -14,6 +14,7 @@ local Raid: any
 local Creatures: any
 local dropCd: { [Player]: number } = {}
 local suitPaid: { [string]: number } = {}
+local combos: { [Player]: { n: number, at: number } } = {}
 
 local M = Enum.Material
 local rng = Random.new()
@@ -702,6 +703,21 @@ function WorldService.trash(player: Player, m: Model)
 	end)
 end
 
+-- Used by events (bread rain, wedding rice).
+function WorldService.dropFood(kind: string, pos: Vector3)
+	spawnFood(kind, pos)
+end
+
+function WorldService.randomFoodSpot(): Vector3
+	if rng:NextNumber() < 0.25 then
+		local roof = randomRoof()
+		if roof then
+			return roof
+		end
+	end
+	return randomCrumbPos()
+end
+
 function WorldService.isTrash(m: Instance): boolean
 	return m:IsA("Model") and cans[m] ~= nil
 end
@@ -825,7 +841,20 @@ function WorldService.start(playerService: any, raidService: any, creatureServic
 			kind = "crumb"
 		end
 		m:Destroy()
-		local v = foodValue(player, kind :: string)
+		-- pickup combo: keep eating quickly for a bonus
+		local c = combos[player]
+		local t = os.clock()
+		if c and t - c.at < Config.ComboWindow then
+			c.n += 1
+			c.at = t
+		else
+			c = { n = 1, at = t }
+			combos[player] = c
+		end
+		local mult = 1 + Config.ComboStep * math.min(c.n - 1, Config.ComboMax)
+		local v = math.floor(foodValue(player, kind :: string) * mult)
+		player:SetAttribute("Combo", c.n)
+		player:SetAttribute("ComboAt", workspace:GetServerTimeNow())
 		PS.addCoins(player, v)
 		PS.say(player, "+" .. v, Color3.fromRGB(255, 220, 90))
 		if kind == "crumb" then

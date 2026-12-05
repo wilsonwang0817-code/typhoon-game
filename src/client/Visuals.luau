@@ -14,6 +14,29 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
 local Visuals = {}
+Visuals.audio = nil :: any
+
+-- which sound a floating word makes
+local SAY_SOUND = {
+	{ "BONK", "bonk" },
+	{ "OOF", "bonk" },
+	{ "SPLAT", "splat" },
+	{ "CRASH", "splat" },
+	{ "HONK", "hit" },
+	{ "SQUEAK", "hit" },
+	{ "HISS", "hit" },
+	{ "CAW", "hit" },
+	{ "MINE", "hit" },
+	{ "SKREE", "hit" },
+	{ "MEOW", "hit" },
+	{ "PECK", "hit" },
+	{ "YOINK", "win" },
+	{ "HOME", "win" },
+	{ "DEFEATED", "win" },
+	{ "FREEDOM", "win" },
+	{ "RAID", "alarm" },
+	{ "Coo", "coo" },
+}
 
 local fxFolder: Folder? = nil
 local function fx(): Folder
@@ -27,6 +50,21 @@ local function fx(): Folder
 end
 
 function Visuals.say(text: string, pos: Vector3, color: Color3?)
+	local au = Visuals.audio
+	if au then
+		if string.sub(text, 1, 1) == "+" then
+			au.play("coin", pos, 1, 0.06)
+		elseif string.sub(text, 1, 1) == "-" then
+			au.play("hit", pos, 1.8, 0.1)
+		else
+			for _, m in SAY_SOUND do
+				if string.find(text, m[1], 1, true) then
+					au.play(m[2], pos, 1, 0.08)
+					break
+				end
+			end
+		end
+	end
 	local anchor = Instance.new("Part")
 	anchor.Anchored = true
 	anchor.CanCollide = false

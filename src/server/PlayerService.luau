@@ -216,6 +216,22 @@ function PlayerService.giveToPlayer(userId: number, rec: Rec): boolean
 	return false
 end
 
+-- Typhoon: plain coop pigeons may turn Soaked.
+function PlayerService.soakRandom(chance: number)
+	for plot, cp in coops do
+		if cp.owner then
+			for slot, rec in cp.slots do
+				if (rec.m == nil or rec.m == "") and math.random() < chance then
+					local soaked = { b = rec.b, m = "soaked" }
+					removeBird(plot, slot)
+					placeBird(plot, slot, soaked)
+					Net.toast(cp.owner, "tSoaked", soaked)
+				end
+			end
+		end
+	end
+end
+
 -- Random bird taken out of a coop (used by raids). Returns record + owner.
 function PlayerService.takeRandom(plot: number): (Rec?, Player?)
 	local cp = coops[plot]

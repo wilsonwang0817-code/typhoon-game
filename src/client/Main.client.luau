@@ -10,13 +10,19 @@ local Flight = require(script.Parent:WaitForChild("Flight"))
 local Visuals = require(script.Parent:WaitForChild("Visuals"))
 local Interact = require(script.Parent:WaitForChild("Interact"))
 local HUD = require(script.Parent:WaitForChild("HUD"))
+local Audio = require(script.Parent:WaitForChild("Audio"))
+local Events = require(script.Parent:WaitForChild("Events"))
 
 Flight.say = Visuals.say
 Flight.puff = Visuals.puff
 Flight.onInteract = Interact.fire
+Flight.audio = Audio
+Visuals.audio = Audio
+Audio.start()
+Events.start(Audio)
 Interact.start()
 Visuals.start(Flight)
-HUD.start(Flight, Interact)
+HUD.start(Flight, Interact, Audio)
 Flight.start()
 
 -- The pigeon is a custom character, so the default reset button would break it.

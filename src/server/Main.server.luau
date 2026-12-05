@@ -7,6 +7,7 @@ local WildService = require(script.Parent:WaitForChild("WildService"))
 local RaidService = require(script.Parent:WaitForChild("RaidService"))
 local Shop = require(script.Parent:WaitForChild("Shop"))
 local Creatures = require(script.Parent:WaitForChild("Creatures"))
+local EventService = require(script.Parent:WaitForChild("EventService"))
 
 if not workspace:FindFirstChild("City") then
 	CityBuilder.build()
@@ -17,4 +18,5 @@ RaidService.start(PlayerService, WildService)
 Shop.start(PlayerService)
 Creatures.start(PlayerService)
 PlayerService.start({ Wild = WildService, Raid = RaidService, Shop = Shop, World = WorldService, Creatures = Creatures })
+EventService.start(PlayerService, WildService, WorldService, Creatures)
 print("[PigeonEmpire] server ready")
