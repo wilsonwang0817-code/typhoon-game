@@ -92,6 +92,26 @@ local function describe(t: Instance): (string, Color3)
 		end
 		return Config.T("pGrab"), Color3.fromRGB(255, 230, 140)
 	end
+	if t.Name == "Vault" then
+		local function n(k: string): number
+			local v = t:GetAttribute(k)
+			return if typeof(v) == "number" then v else 0
+		end
+		local count = n("VaultCount")
+		local owner = t.Parent and t.Parent:GetAttribute("PlotIndex") == player:GetAttribute("Plot")
+		if owner then
+			local nextAt = n("VaultNext")
+			local txt = Config.T("pVault", count, Config.Vault.slots)
+			if count > 0 and nextAt > 0 then
+				txt ..= " · " .. Config.Clock(math.max(0, nextAt - workspace:GetServerTimeNow()))
+			end
+			return txt, Color3.fromRGB(220, 230, 245)
+		end
+		if n("VaultOpen") > workspace:GetServerTimeNow() then
+			return Config.T("pVaultSteal") .. " (" .. count .. ")", Color3.fromRGB(255, 120, 90)
+		end
+		return Config.T("pVaultLock", n("VaultHP"), n("VaultMax")), if count > 0 then Color3.fromRGB(255, 204, 26) else Color3.fromRGB(210, 215, 222)
+	end
 	if t.Name == "TrashCan" then
 		return Config.T("pTrash"), Color3.fromRGB(150, 220, 160)
 	end
@@ -115,14 +135,6 @@ local function describe(t: Instance): (string, Color3)
 			local v = math.max(math.floor(Config.Price(rec) * 0.5), Config.Income(rec) * 20)
 			return Config.T("pSell", Config.Short(v)), Color3.fromRGB(235, 238, 242)
 		end
-		local plot = m:GetAttribute("Plot")
-		local city = workspace:FindFirstChild("City")
-		local coopModel = city and city:FindFirstChild("Coops")
-		local pm = coopModel and coopModel:FindFirstChild("Plot" .. tostring(plot))
-		local locked = pm and pm:GetAttribute("LockedUntil")
-		if typeof(locked) == "number" and locked > workspace:GetServerTimeNow() then
-			return Config.T("tLocked"), Color3.fromRGB(200, 210, 220)
-		end
 		return Config.T("pSteal"), Color3.fromRGB(255, 120, 90)
 	end
 	local price = m:GetAttribute("Price")
@@ -143,6 +155,16 @@ local function candidates(out: { Instance })
 		if f then
 			for _, m in f:GetChildren() do
 				table.insert(out, m)
+			end
+		end
+	end
+	local city0 = workspace:FindFirstChild("City")
+	local coops0 = city0 and city0:FindFirstChild("Coops")
+	if coops0 then
+		for _, pm in coops0:GetChildren() do
+			local v = pm:FindFirstChild("Vault")
+			if v then
+				table.insert(out, v)
 			end
 		end
 	end
@@ -199,7 +221,7 @@ function Interact.update(myPos: Vector3?)
 			local p = posOf(t)
 			if p then
 				local d = (p - myPos).Magnitude
-				local range = (t.Name == "Padlock" or t.Name == "BossEgg") and best + 4 or best
+				local range = (t.Name == "Padlock" or t.Name == "BossEgg" or t.Name == "Vault") and best + 4 or best
 				if d < range then
 					best = d
 					target = t
@@ -213,7 +235,7 @@ function Interact.update(myPos: Vector3?)
 		frame.BackgroundColor3 = color
 		key.Visible = not UserInputService.TouchEnabled
 		gui.Adornee = if target:IsA("Model") then target.PrimaryPart else target :: BasePart
-		gui.StudsOffset = Vector3.new(0, if target.Name == "Padlock" then 4 elseif target.Name == "BossEgg" then 3.5 else 6.2, 0)
+		gui.StudsOffset = Vector3.new(0, if target.Name == "Padlock" then 4 elseif target.Name == "BossEgg" then 3.5 elseif target.Name == "Vault" then 7 else 6.2, 0)
 		gui.Enabled = true
 	else
 		gui.Enabled = false

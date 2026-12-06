@@ -44,6 +44,16 @@ function Layout.slotPos(plot: number, slot: number): Vector3
 	return Vector3.new(c.X - 10.5 + col * 7, Layout.PLOT_TOP + 1.2 + 1.6, c.Z - 6 + row * 7)
 end
 
+-- Egg vault on the deck (opposite the breeding nest); egg i sits on top of it.
+function Layout.vaultPos(plot: number): Vector3
+	local c = Layout.PLOTS[plot]
+	return Vector3.new(c.X - 17, Layout.PLOT_TOP + 0.4, c.Z + 11)
+end
+
+function Layout.vaultEggPos(plot: number, i: number): Vector3
+	return Layout.vaultPos(plot) + Vector3.new((i - 2) * 2.2, 4.4 + 1.1, 0)
+end
+
 function Layout.plotSpawn(plot: number): Vector3
 	local c = Layout.PLOTS[plot]
 	return Vector3.new(c.X, Layout.PLOT_TOP + 1.6, c.Z + 16)

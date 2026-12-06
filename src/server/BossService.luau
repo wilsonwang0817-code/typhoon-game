@@ -29,7 +29,7 @@ local function toastAll(key: string, ...: any)
 	end
 end
 
-local function bossDef(key: string)
+local function bossDef(key: string): any
 	for _, b in Config.WorldBosses do
 		if b.key == key then
 			return b
@@ -38,10 +38,14 @@ local function bossDef(key: string)
 	return nil
 end
 
+local function eggDef(key: string): any
+	return Config.EggInfo(key)
+end
+
 -- Roll the chick inside a boss egg.
 -- best = the MVP's egg: always the top rarity, double special chance.
 function BossService.rollEgg(bossKey: string, best: boolean?): { b: string, m: string }
-	local def = bossDef(bossKey) or Config.WorldBosses[1]
+	local def = eggDef(bossKey) or Config.WorldBosses[1]
 	if def.special and rng:NextNumber() < (def.specialChance or 0) * (if best then 2 else 1) then
 		return { b = def.special, m = "" }
 	end
@@ -66,7 +70,7 @@ function BossService.rollEgg(bossKey: string, best: boolean?): { b: string, m: s
 end
 
 local function spawnEgg(bossKey: string, pos: Vector3)
-	local def = bossDef(bossKey)
+	local def = eggDef(bossKey)
 	local tier = def and def.tier or 3
 	local color = Config.Rarities[tier].color
 	local m = Instance.new("Model")

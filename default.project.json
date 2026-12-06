@@ -23,9 +23,6 @@
         "Upgrade": {
           "$className": "RemoteEvent"
         },
-        "Lock": {
-          "$className": "RemoteEvent"
-        },
         "Buy": {
           "$className": "RemoteEvent"
         },

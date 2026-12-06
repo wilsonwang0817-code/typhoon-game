@@ -256,13 +256,22 @@ local function coopTower(parent: Instance, plot: number)
 		stick.CanQuery = false
 	end
 	nest.Parent = model
-	-- lock dome (shown while locked)
-	local dome = P(model, Vector3.new(52, 52, 52), CFrame.new(c.X, top, c.Z), Color3.fromRGB(120, 200, 255), M.ForceField, Enum.PartType.Ball)
-	dome.Name = "LockDome"
-	dome.Transparency = 1
-	dome.CanCollide = false
-	dome.CanQuery = false
-	dome.CastShadow = false
+	-- egg vault: a glass-front cabinet with a padlock other players can peck open
+	local vault = Instance.new("Model")
+	vault.Name = "Vault"
+	local vp = Layout.vaultPos(plot)
+	local cab = P(vault, Vector3.new(7, 4, 3.6), CFrame.new(vp + Vector3.new(0, 2, 0)), Color3.fromRGB(92, 104, 120), M.DiamondPlate)
+	cab.Name = "Cabinet"
+	vault.PrimaryPart = cab
+	local glass = P(vault, Vector3.new(6.6, 3.2, 0.2), CFrame.new(vp + Vector3.new(0, 4.6 + 1.6, 1.2)), Color3.fromRGB(190, 225, 255), M.Glass)
+	glass.Transparency = 0.6
+	glass.CanQuery = false
+	P(vault, Vector3.new(7, 0.4, 3.6), CFrame.new(vp + Vector3.new(0, 4.2, 0)), Color3.fromRGB(70, 80, 92), M.Metal)
+	P(vault, Vector3.new(7, 0.4, 3.6), CFrame.new(vp + Vector3.new(0, 8, 0)), Color3.fromRGB(70, 80, 92), M.Metal)
+	local lockPart = P(vault, Vector3.new(1.6, 1.8, 0.6), CFrame.new(vp + Vector3.new(0, 2.2, 2.1)), Color3.fromRGB(201, 162, 39), M.Metal)
+	lockPart.Name = "VaultLock"
+	signGui(cab, Enum.NormalId.Back, "EGG VAULT", Color3.fromRGB(255, 255, 255), Color3.fromRGB(92, 104, 120))
+	vault.Parent = model
 	lamp(model, Vector3.new(c.X - 19, top + 0.4, c.Z + 19))
 	lamp(model, Vector3.new(c.X + 19, top + 0.4, c.Z + 19))
 end

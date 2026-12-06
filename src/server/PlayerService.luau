@@ -12,15 +12,13 @@ local Net = require(script.Parent:WaitForChild("Net"))
 local PlayerService = {}
 
 export type Rec = { b: string, m: string }
-type Origin = { userId: number, plot: number, slot: number }
+type Origin = { userId: number, plot: number, slot: number, left: number? }
 type Carried = { rec: Rec, model: Model, origin: Origin?, egg: string?, best: boolean? }
 type Coop = {
 	owner: Player?,
 	slots: { [number]: Rec },
 	models: { [number]: Model },
 	bank: number,
-	lockedUntil: number,
-	lockReady: number,
 	model: Model?,
 }
 type State = { carry: { Carried }, invUntil: number, sellConfirm: { [Model]: number }, fullToast: number }
@@ -80,25 +78,82 @@ local function carryCap(player: Player): number
 end
 PlayerService.carryCap = carryCap
 
-local function ownedGuards(player: Player): { string }
+-- Tamed guards are stored as "key:expiresUnix,..." and leave when their duty runs out.
+local function guardMap(player: Player): { [string]: number }
+	local out = {}
 	local raw = player:GetAttribute("Guards")
-	if typeof(raw) ~= "string" or raw == "" then
-		return {}
+	if typeof(raw) == "string" and raw ~= "" then
+		for _, part in string.split(raw, ",") do
+			local kv = string.split(part, ":")
+			local exp = tonumber(kv[2])
+			if Config.Creature(kv[1]) and exp then
+				out[kv[1]] = exp
+			end
+		end
 	end
-	return string.split(raw, ",")
+	return out
 end
 
-function PlayerService.unlockGuard(player: Player, key: string): boolean
-	local list = ownedGuards(player)
-	if table.find(list, key) then
-		return false
+local function setGuardMap(player: Player, map: { [string]: number })
+	local parts = {}
+	for k, exp in map do
+		table.insert(parts, k .. ":" .. math.floor(exp))
 	end
-	table.insert(list, key)
-	player:SetAttribute("Guards", table.concat(list, ","))
+	table.sort(parts)
+	player:SetAttribute("Guards", table.concat(parts, ","))
+end
+
+local function ownedGuards(player: Player): { string }
+	local out = {}
+	local t = os.time()
+	for k, exp in guardMap(player) do
+		if exp > t then
+			table.insert(out, k)
+		end
+	end
+	return out
+end
+
+-- Returns "new" (first tame / re-hire after expiry) or "renew" (duty extended), or nil.
+function PlayerService.unlockGuard(player: Player, key: string): string?
+	local def = Config.Creature(key)
+	if not def then
+		return nil
+	end
+	local map = guardMap(player)
+	local was = map[key]
+	local active = was ~= nil and was > os.time()
+	map[key] = os.time() + (def.duty or 900)
+	setGuardMap(player, map)
 	if (player:GetAttribute("Guard") or "") == "" then
 		player:SetAttribute("Guard", key)
 	end
-	return true
+	return if active then "renew" else "new"
+end
+
+local function expireGuards(player: Player)
+	local map = guardMap(player)
+	local t = os.time()
+	local changed = false
+	for k, exp in map do
+		if exp <= t then
+			map[k] = nil
+			changed = true
+			Net.toast(player, "tGuardOff", "c_" .. k)
+		end
+	end
+	if changed then
+		setGuardMap(player, map)
+		local active = player:GetAttribute("Guard")
+		if typeof(active) == "string" and active ~= "" and not map[active] then
+			local nextKey = ""
+			for k in map do
+				nextKey = k
+				break
+			end
+			player:SetAttribute("Guard", nextKey)
+		end
+	end
 end
 
 function PlayerService.addCoins(player: Player, n: number)
@@ -395,18 +450,14 @@ function PlayerService.pickUp(player: Player, rec: Rec, origin: Origin?)
 end
 
 -- A world-boss egg, carried like a pigeon; hatches at the coop (best = the MVP's egg).
-function PlayerService.pickUpEgg(player: Player, bossKey: string, best: boolean?)
+function PlayerService.pickUpEgg(player: Player, bossKey: string, best: boolean?, origin: any?)
 	local s = state[player]
 	local root = PlayerService.getRoot(player)
 	if not s or not root then
 		return
 	end
-	local tier = 3
-	for _, b in Config.WorldBosses do
-		if b.key == bossKey then
-			tier = b.tier
-		end
-	end
+	local info = Config.EggInfo(bossKey)
+	local tier = if info then info.tier else 1
 	local m = Instance.new("Model")
 	m.Name = "CarriedEgg"
 	local e = Instance.new("Part")
@@ -432,7 +483,7 @@ function PlayerService.pickUpEgg(player: Player, bossKey: string, best: boolean?
 	w.C0 = off
 	w.Parent = e
 	m.Parent = carriedFolder
-	table.insert(s.carry, { rec = { b = "", m = "" }, model = m, egg = bossKey, best = best })
+	table.insert(s.carry, { rec = { b = "", m = "" }, model = m, egg = bossKey, best = best, origin = origin })
 	updateCarryAttr(player)
 	player:SetAttribute("EggCount", attrN(player, "EggCount", 0) + 1)
 end
@@ -449,7 +500,8 @@ function PlayerService.dropCarried(player: Player)
 		c.model:Destroy()
 		local home = false
 		if c.egg then
-			if deps.Boss then
+			local back = c.origin ~= nil and deps.Vault ~= nil and deps.Vault.giveBack(c.origin, c.egg, c.best)
+			if not back and deps.Boss then
 				deps.Boss.dropEgg(c.egg, pos)
 			end
 			home = true
@@ -468,6 +520,16 @@ function PlayerService.dropCarried(player: Player)
 	updateCarryAttr(player)
 	player:SetAttribute("EggCount", 0)
 	Net.toast(player, "tDropped")
+end
+
+function PlayerService.damageVault(player: Player, pos: Vector3, radius: number, amount: number): boolean
+	return deps.Vault ~= nil and deps.Vault.damage(player, pos, radius, amount)
+end
+
+function PlayerService.dropEgg(key: string, pos: Vector3)
+	if deps.Boss then
+		deps.Boss.dropEgg(key, pos)
+	end
 end
 
 function PlayerService.isInvulnerable(player: Player): boolean
@@ -601,6 +663,12 @@ function PlayerService.hit(player: Player, kind: string, dir: Vector3?, attacker
 end
 
 ------------------------------------------------------------------ interactions
+-- New players and much smaller coops can't be robbed (birds or eggs).
+function PlayerService.isProtected(owner: Player, thief: Player): boolean
+	local ownerInc = attrN(owner, "Income", 0)
+	return ownerInc < Config.ProtectIncome or ownerInc * Config.ProtectRatio < attrN(thief, "Income", 0)
+end
+
 local function onSteal(player: Player, m: Model)
 	local plot = m:GetAttribute("Plot")
 	local slot = m:GetAttribute("Slot")
@@ -611,12 +679,7 @@ local function onSteal(player: Player, m: Model)
 	if not cp or not cp.owner or cp.owner == player then
 		return
 	end
-	if now() < cp.lockedUntil then
-		Net.toast(player, "tLocked")
-		return
-	end
-	local ownerInc = attrN(cp.owner, "Income", 0)
-	if ownerInc < Config.ProtectIncome or ownerInc * Config.ProtectRatio < attrN(player, "Income", 0) then
+	if PlayerService.isProtected(cp.owner, player) then
 		Net.toast(player, "tProtected")
 		return
 	end
@@ -679,6 +742,10 @@ local function onInteract(player: Player, target: any)
 		end
 		return
 	end
+	if target.Name == "Vault" and deps.Vault then
+		deps.Vault.interact(player, target)
+		return
+	end
 	local m = if target:IsA("Model") then target else target:FindFirstAncestorOfClass("Model")
 	if not m or not m.PrimaryPart then
 		return
@@ -732,28 +799,6 @@ local function onUpgrade(player: Player, key: any)
 	if plot then
 		refreshSign(plot)
 	end
-end
-
-local function onLock(player: Player)
-	local plot = PlayerService.plotOf(player)
-	local cp = plot and coops[plot]
-	if not cp or not cp.model then
-		return
-	end
-	local t = now()
-	if t < cp.lockReady then
-		return
-	end
-	cp.lockedUntil = t + Config.LockSeconds
-	cp.lockReady = t + Config.LockSeconds + Config.LockCooldown
-	cp.model:SetAttribute("LockedUntil", cp.lockedUntil)
-	player:SetAttribute("LockedUntil", cp.lockedUntil)
-	player:SetAttribute("LockReady", cp.lockReady)
-	local dome = cp.model:FindFirstChild("LockDome")
-	if dome and dome:IsA("BasePart") then
-		dome.Transparency = 0.55
-	end
-	Net.toast(player, "tLockOn")
 end
 
 ------------------------------------------------------------------ spawning / data
@@ -862,7 +907,8 @@ local function saveData(player: Player)
 		birds = {},
 		lastDay = player:GetAttribute("LastDay"),
 		streak = attrN(player, "Streak", 0),
-		guards = ownedGuards(player),
+		guardExp = guardMap(player),
+		vault = if deps.Vault then deps.Vault.serialize(PlayerService.plotOf(player)) else nil,
 		guard = player:GetAttribute("Guard") or "",
 		dex = dexList(player),
 		skin = player:GetAttribute("Skin") or "",
@@ -925,15 +971,24 @@ local function onPlayerAdded(player: Player)
 		player:SetAttribute("Tal_" .. t.key, math.clamp(math.floor(v or 0), 0, t.max))
 	end
 	player:SetAttribute("GiftAt", now() + Config.GiftEvery)
-	local guardList = {}
-	if typeof(data.guards) == "table" then
+	local gmap: { [string]: number } = {}
+	if typeof(data.guardExp) == "table" then
+		for k, exp in data.guardExp do
+			if typeof(k) == "string" and Config.Creature(k) and tonumber(exp) and tonumber(exp) > os.time() then
+				gmap[k] = tonumber(exp) :: number
+			end
+		end
+	elseif typeof(data.guards) == "table" then
+		-- saves from before guards had a duty: give them one fresh shift
 		for _, g in data.guards do
-			if typeof(g) == "string" and Config.Creature(g) then
-				table.insert(guardList, g)
+			local def = typeof(g) == "string" and Config.Creature(g)
+			if def then
+				gmap[g] = os.time() + (def.duty or 900)
 			end
 		end
 	end
-	player:SetAttribute("Guards", table.concat(guardList, ","))
+	setGuardMap(player, gmap)
+	local guardList = ownedGuards(player)
 	local dex = {}
 	if typeof(data.dex) == "table" then
 		for _, k in data.dex do
@@ -1007,8 +1062,6 @@ local function onPlayerAdded(player: Player)
 		local cp = coops[plot]
 		cp.owner = player
 		cp.bank = 0
-		cp.lockedUntil = 0
-		cp.lockReady = 0
 		player:SetAttribute("Plot", plot)
 		for _, b in (data.birds or {}) do
 			if typeof(b) == "table" and Config.Breeds[b.b] then
@@ -1026,6 +1079,9 @@ local function onPlayerAdded(player: Player)
 		if deps.Breeding then
 			deps.Breeding.load(player, data.egg)
 		end
+		if deps.Vault then
+			deps.Vault.load(plot, data.vault)
+		end
 	else
 		Net.toast(player, "tNoPlot")
 	end
@@ -1039,8 +1095,11 @@ local function onPlayerRemoving(player: Player)
 		local root = PlayerService.getRoot(player)
 		for _, c in s.carry do
 			c.model:Destroy()
-			if c.egg and deps.Boss and root then
-				deps.Boss.dropEgg(c.egg, root.Position)
+			if c.egg then
+				local back = c.origin ~= nil and deps.Vault ~= nil and deps.Vault.giveBack(c.origin, c.egg, c.best)
+				if not back and deps.Boss and root then
+					deps.Boss.dropEgg(c.egg, root.Position)
+				end
 			elseif c.origin then
 				-- give stolen birds back to their owner
 				local cp = coops[c.origin.plot]
@@ -1065,13 +1124,8 @@ local function onPlayerRemoving(player: Player)
 		end
 		cp.owner = nil
 		cp.bank = 0
-		cp.lockedUntil = 0
-		if cp.model then
-			cp.model:SetAttribute("LockedUntil", 0)
-			local dome = cp.model:FindFirstChild("LockDome")
-			if dome and dome:IsA("BasePart") then
-				dome.Transparency = 1
-			end
+		if deps.Vault then
+			deps.Vault.clear(plot)
 		end
 		refreshSign(plot)
 	end
@@ -1079,7 +1133,6 @@ end
 
 ------------------------------------------------------------------ loops
 local function tickIncome()
-	local t = now()
 	for plot, cp in coops do
 		local owner = cp.owner
 		if owner then
@@ -1107,14 +1160,6 @@ local function tickIncome()
 			end
 			refreshSign(plot)
 		end
-		if cp.model and cp.lockedUntil > 0 and t >= cp.lockedUntil then
-			cp.lockedUntil = 0
-			cp.model:SetAttribute("LockedUntil", 0)
-			local dome = cp.model:FindFirstChild("LockDome")
-			if dome and dome:IsA("BasePart") then
-				dome.Transparency = 1
-			end
-		end
 	end
 end
 
@@ -1127,14 +1172,21 @@ local function tickDeposit()
 				local keep = {}
 				for _, c in s.carry do
 					local slot = freeSlot(plot)
-					if slot and c.egg then
-						c.model:Destroy()
-						local rec = if deps.Boss then deps.Boss.rollEgg(c.egg, c.best) else { b = "street", m = "" }
-						placeBird(plot, slot, rec)
-						Net.toast(player, "tEggHatch", rec)
-						PlayerService.addXP(player, Config.XP.hatch)
-						PlayerService.say(player, "HATCHED!", Color3.fromRGB(255, 220, 90))
-						player:SetAttribute("EggCount", math.max(0, attrN(player, "EggCount", 0) - 1))
+					if c.egg then
+						local left = if c.origin then c.origin.left else nil
+						if deps.Vault and deps.Vault.store(plot, c.egg, c.best, left) then
+							c.model:Destroy()
+							local secs = left or deps.Vault.hatchTime(c.egg)
+							Net.toast(player, "tVaultStored", "c_" .. c.egg, Config.Clock(secs))
+							PlayerService.say(player, "SAFE!", Color3.fromRGB(255, 220, 90))
+							player:SetAttribute("EggCount", math.max(0, attrN(player, "EggCount", 0) - 1))
+						else
+							table.insert(keep, c)
+							if os.clock() > s.fullToast then
+								s.fullToast = os.clock() + 6
+								Net.toast(player, "tVaultFull")
+							end
+						end
 					elseif slot then
 						c.model:Destroy()
 						placeBird(plot, slot, c.rec)
@@ -1146,7 +1198,13 @@ local function tickDeposit()
 				end
 				s.carry = keep
 				updateCarryAttr(player)
-				if #keep > 0 and os.clock() > s.fullToast then
+				local stuckBirds = false
+				for _, c in keep do
+					if not c.egg then
+						stuckBirds = true
+					end
+				end
+				if stuckBirds and os.clock() > s.fullToast then
 					s.fullToast = os.clock() + 6
 					Net.toast(player, "tFull")
 				end
@@ -1168,17 +1226,15 @@ function PlayerService.start(services: any)
 	local coopsFolder = workspace:WaitForChild("City"):WaitForChild("Coops")
 	for i = 1, #Layout.PLOTS do
 		local m = coopsFolder:FindFirstChild("Plot" .. i)
-		coops[i] = { owner = nil, slots = {}, models = {}, bank = 0, lockedUntil = 0, lockReady = 0, model = if m and m:IsA("Model") then m else nil }
+		coops[i] = { owner = nil, slots = {}, models = {}, bank = 0, model = if m and m:IsA("Model") then m else nil }
 	end
 
 	local R = Net.Remotes
 	local interact = R:WaitForChild("Interact") :: RemoteEvent
 	local upgrade = R:WaitForChild("Upgrade") :: RemoteEvent
-	local lock = R:WaitForChild("Lock") :: RemoteEvent
 	local coo = R:WaitForChild("Coo") :: RemoteEvent
 	interact.OnServerEvent:Connect(onInteract)
 	upgrade.OnServerEvent:Connect(onUpgrade)
-	lock.OnServerEvent:Connect(onLock)
 	local talent = R:WaitForChild("Talent") :: RemoteEvent
 	talent.OnServerEvent:Connect(onTalent)
 	local setLook = R:WaitForChild("SetLook") :: RemoteEvent
@@ -1223,6 +1279,9 @@ function PlayerService.start(services: any)
 			return
 		end
 		if deps.Nature and deps.Nature.peck(player, pos, fwd) then
+			return
+		end
+		if deps.Vault and deps.Vault.damage(player, pos + fwd * 2, Config.PeckRange, dmg) then
 			return
 		end
 		-- other pigeons: only thieves carrying birds, or anyone intruding on your coop
@@ -1290,6 +1349,11 @@ function PlayerService.start(services: any)
 			end
 			if n % (Config.Bounty.refresh * 4) == 0 then
 				tickBounty()
+			end
+			if n % 20 == 0 then
+				for _, p in Players:GetPlayers() do
+					expireGuards(p)
+				end
 			end
 			if n % 480 == 0 then
 				for _, p in Players:GetPlayers() do

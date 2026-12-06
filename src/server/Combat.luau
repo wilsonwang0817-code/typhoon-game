@@ -129,7 +129,7 @@ local function stepDarts(dt: number)
 		local move = d.vel * dt
 		if not done then
 			local dmg = C.DartDamage + C.DartPerBeak * beak(d.owner)
-			if Creatures.damageAt(d.owner, pos, 3, dmg) then
+			if Creatures.damageAt(d.owner, pos, 3, dmg) or PS.damageVault(d.owner, pos, 1.5, dmg) then
 				done = true
 			end
 		end
@@ -188,7 +188,7 @@ local function stepDives()
 			local v = r.AssemblyLinearVelocity
 			if v.Magnitude > C.DiveSpeed and v.Y < -C.DiveDown then
 				local dmg = C.DiveDamage + C.DivePerBeak * beak(p)
-				local hit = Creatures.damageNear(p, r.Position, v.Unit, 6, dmg)
+				local hit = Creatures.damageNear(p, r.Position, v.Unit, 6, dmg) or PS.damageVault(p, r.Position, 4, dmg)
 				if not hit then
 					for _, other in hostilePlayers(p) do
 						local orr = PS.getRoot(other)

@@ -313,16 +313,25 @@ local function damage(w: Wild, player: Player, amount: number)
 			PS.addXP(p, Config.XP.creatureKill)
 			PS.addCoins(p, w.def.reward)
 			Net.toast(p, "tDefeated", "c_" .. w.def.key, Config.Short(w.def.reward))
-			if PS.unlockGuard(p, w.def.key) then
+			local res = PS.unlockGuard(p, w.def.key)
+			if res then
 				task.delay(3.5, function()
 					if p.Parent then
-						Net.toast(p, "tTamed", "c_" .. w.def.key)
+						Net.toast(p, if res == "new" then "tTamed" else "tGuardRenew", "c_" .. w.def.key)
 					end
 				end)
 			end
 		end
 	end
 	table.clear(w.dmg)
+	-- sometimes the creature drops an egg for anyone to grab
+	local eggDef = Config.CreatureEggs[w.def.key]
+	if eggDef and rng:NextNumber() < eggDef.chance then
+		PS.dropEgg(w.def.key, w.pos)
+		for _, p in Players:GetPlayers() do
+			Net.toast(p, "tEggDrop", "c_" .. w.def.key)
+		end
+	end
 end
 
 function Creatures.damageNear(player: Player, pos: Vector3, fwd: Vector3, range: number, amount: number): boolean

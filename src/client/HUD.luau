@@ -270,8 +270,6 @@ function HUD.start(Flight, Interact, audio)
 	bUp.LayoutOrder = 1
 	local bStore = button(menu, Config.T("btnStore"), Color3.fromRGB(140, 230, 150), 150)
 	bStore.LayoutOrder = 2
-	local bLock = button(menu, Config.T("btnLock"), Color3.fromRGB(150, 205, 255), 150)
-	bLock.LayoutOrder = 4
 	local bGift = button(menu, Config.T("btnGift"), Color3.fromRGB(255, 170, 200), 150)
 	bGift.LayoutOrder = 5
 	local bGuards = button(menu, Config.T("btnGuards"), Color3.fromRGB(255, 196, 140), 150)
@@ -325,7 +323,7 @@ function HUD.start(Flight, Interact, audio)
 				Audio.play("alarm", nil, 0.9)
 			end
 		end
-		if k == "tStolenFrom" then
+		if k == "tStolenFrom" or k == "tVaultHit" or k == "tVaultOpen" or k == "tEggStolen" then
 			if Audio then
 				Audio.play("alarm", nil, 1.4)
 				task.delay(0.15, Audio.play, "alarm", nil, 1.7)
@@ -458,16 +456,25 @@ function HUD.start(Flight, Interact, audio)
 		local buttons: { [string]: TextButton } = {}
 		local function refresh()
 			local raw = player:GetAttribute("Guards")
-			local owned = if typeof(raw) == "string" and raw ~= "" then string.split(raw, ",") else {}
+			local exp: { [string]: number } = {}
+			if typeof(raw) == "string" and raw ~= "" then
+				for _, part in string.split(raw, ",") do
+					local kv = string.split(part, ":")
+					exp[kv[1]] = tonumber(kv[2]) or 0
+				end
+			end
+			local nowUnix = os.time()
 			local active = player:GetAttribute("Guard")
 			for _, c in Config.Creatures do
 				local b = buttons[c.key]
 				if b then
-					if active == c.key then
-						b.Text = Config.T("guardOn")
+					local left = (exp[c.key] or 0) - nowUnix
+					local duty = if left > 0 then "\n" .. Config.T("guardLeft", Config.Clock(left)) else ""
+					if left > 0 and active == c.key then
+						b.Text = Config.T("guardOn") .. duty
 						b.BackgroundColor3 = Color3.fromRGB(140, 230, 150)
-					elseif table.find(owned, c.key) then
-						b.Text = Config.T("guardSet")
+					elseif left > 0 then
+						b.Text = Config.T("guardSet") .. duty
 						b.BackgroundColor3 = TAXI
 					else
 						b.Text = Config.T("guardLocked")
@@ -788,10 +795,7 @@ function HUD.start(Flight, Interact, audio)
 		local remote = Remotes:WaitForChild("Gift") :: RemoteEvent
 		remote:FireServer()
 	end)
-	bLock.Activated:Connect(function()
-		local remote = Remotes:WaitForChild("Lock") :: RemoteEvent
-		remote:FireServer()
-	end)
+
 
 	openModal(Config.T("welcomeTitle"), Config.T("welcomeBody") .. "\n\n" .. (if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then Config.T("touchHint") else Config.T("welcomeKeys")), nil, nil)
 
@@ -976,16 +980,6 @@ function HUD.start(Flight, Interact, audio)
 			bossCard.Visible = false
 		end
 
-		-- lock button state
-		local lockedUntil, lockReady = num("LockedUntil"), num("LockReady")
-		if lockedUntil > t then
-			bLock.Text = Config.T("btnLocked", math.ceil(lockedUntil - t))
-		elseif lockReady > t then
-			bLock.Text = Config.T("btnLockCd", math.ceil(lockReady - t))
-		else
-			bLock.Text = Config.T("btnLock")
-		end
-
 		-- free gift timer
 		local giftAt = num("GiftAt")
 		if giftAt > 0 and giftAt > t then
@@ -1028,7 +1022,7 @@ function HUD.start(Flight, Interact, audio)
 
 		-- arrow
 		local tgt: Vector3? = nil
-		if num("CarryCount") > 0 and typeof(plot) == "number" then
+		if (num("CarryCount") > 0 or num("VaultAlertUntil") > t) and typeof(plot) == "number" then
 			tgt = Layout.plotSpawn(plot)
 		elseif rs == "active" or rs == "warning" then
 			tgt = Layout.CAGE

@@ -72,6 +72,7 @@ Config.Upgrades = {
 	{ key = "slots", max = 6, base = 200, growth = 2.6 },
 	{ key = "carry", max = 2, base = 600, growth = 8 },
 	{ key = "beak", max = 5, base = 150, growth = 2.8 },
+	{ key = "lock", max = 6, base = 250, growth = 2.6 }, -- egg vault lock HP
 }
 Config.BaseSlots = 6
 Config.MaxSlots = 12
@@ -99,8 +100,6 @@ Config.CoinPack = 5000
 
 Config.Wild = { Max = 26, Lifetime = 150, SpawnEvery = 3 }
 Config.Raid = { FirstAt = 180, Every = 360, Warning = 25, Duration = 90, LockHPPerPlayer = 60, Peck = 5, Drop = 8 }
-Config.LockSeconds = 60
-Config.LockCooldown = 90
 Config.InteractRange = 10
 -- Food pays base + this many seconds of your coop income, so it stays useful as you grow.
 Config.Food = {
@@ -171,14 +170,29 @@ Config.Combat = {
 -- hp = health when challenged, range/cd = how they attack, guardRange/guardCd = as a coop guard,
 -- flies = can chase pigeons in the air, scale = model size, reward = coins for helping defeat it.
 Config.Creatures = {
-	{ key = "rat", hp = 50, speed = 16, range = 5, cd = 1.8, guardRange = 7, guardCd = 2.0, flies = false, reward = 120 },
-	{ key = "raccoon", hp = 110, speed = 18, range = 6, cd = 1.6, guardRange = 8, guardCd = 1.6, flies = false, reward = 300 },
-	{ key = "goose", hp = 200, speed = 20, range = 7, cd = 1.3, guardRange = 10, guardCd = 1.2, flies = false, reward = 700 },
-	{ key = "crow", hp = 160, speed = 30, range = 6, cd = 1.4, guardRange = 10, guardCd = 1.4, flies = true, scale = 1.3, reward = 600 },
-	{ key = "seagull", hp = 260, speed = 34, range = 7, cd = 1.2, guardRange = 12, guardCd = 1.1, flies = true, scale = 1.6, reward = 1500 },
-	{ key = "hawk", hp = 600, speed = 44, range = 9, cd = 1.0, guardRange = 16, guardCd = 0.9, flies = true, scale = 2.4, reward = 5000 },
+	{ key = "rat", hp = 50, speed = 16, range = 5, cd = 1.8, guardRange = 7, guardCd = 2.0, flies = false, reward = 120, duty = 600 },
+	{ key = "raccoon", hp = 110, speed = 18, range = 6, cd = 1.6, guardRange = 8, guardCd = 1.6, flies = false, reward = 300, duty = 720 },
+	{ key = "goose", hp = 200, speed = 20, range = 7, cd = 1.3, guardRange = 10, guardCd = 1.2, flies = false, reward = 700, duty = 900 },
+	{ key = "crow", hp = 160, speed = 30, range = 6, cd = 1.4, guardRange = 10, guardCd = 1.4, flies = true, scale = 1.3, reward = 600, duty = 900 },
+	{ key = "seagull", hp = 260, speed = 34, range = 7, cd = 1.2, guardRange = 12, guardCd = 1.1, flies = true, scale = 1.6, reward = 1500, duty = 1200 },
+	{ key = "hawk", hp = 600, speed = 44, range = 9, cd = 1.0, guardRange = 16, guardCd = 0.9, flies = true, scale = 2.4, reward = 5000, duty = 1500 },
 }
 Config.CreatureRespawn = 90
+-- duty = seconds a tamed creature guards your coop before it leaves (beat it again to re-hire)
+
+-- Eggs: creatures sometimes drop one when defeated (hold E to grab, like boss eggs).
+Config.CreatureEggs = {
+	rat = { tier = 1, chance = 0.12, eggMin = 1, eggMax = 2 },
+	raccoon = { tier = 2, chance = 0.15, eggMin = 1, eggMax = 3 },
+	goose = { tier = 3, chance = 0.18, eggMin = 2, eggMax = 3 },
+	crow = { tier = 2, chance = 0.15, eggMin = 2, eggMax = 3 },
+	seagull = { tier = 3, chance = 0.2, eggMin = 2, eggMax = 4 },
+	hawk = { tier = 4, chance = 0.3, eggMin = 3, eggMax = 4 },
+}
+-- Eggs brought home go into the coop's egg vault and incubate (seconds, by egg tier).
+-- Other players can break the vault lock by pecking it and steal eggs; the owner is alerted.
+Config.EggHatch = { 60, 90, 180, 300, 480, 720 }
+Config.Vault = { slots = 3, lockHP = 150, hpPerLevel = 80, regenDelay = 12, regenRate = 12, openTime = 20, alertCd = 12 }
 
 -- World bosses: rare, long-interval, server-wide fights. Defeating one drops eggs that players
 -- grab by holding E (an attack interrupts the grab). Eggs hatch at your coop.
@@ -208,6 +222,16 @@ Config.Talents = {
 	{ key = "quick", max = 10, per = 0.06 }, -- dart regen and gust cooldown 6% faster
 	{ key = "greed", max = 10, per = 0.05 }, -- food is worth 5% more
 }
+
+-- Egg info for any egg source (world boss or creature): tier, eggMin, eggMax, special?, specialChance?
+function Config.EggInfo(key: string)
+	for _, b in Config.WorldBosses do
+		if b.key == key then
+			return b
+		end
+	end
+	return Config.CreatureEggs[key]
+end
 
 function Config.Talent(key: string)
 	for _, t in Config.Talents do
@@ -327,11 +351,28 @@ S.en = {
 	carry = "Carrying %d/%d",
 	stamina = "Stamina",
 	coop = "Coop %d/%d",
+	up_lock = "Vault Lock",
+	up_lock_d = "Your egg vault lock gets +80 HP",
+	pVault = "Egg vault %d/%d",
+	pVaultLock = "Peck the vault lock! %d/%d",
+	pVaultSteal = "Steal an egg!",
+	tVaultEmpty = "That vault is empty",
+	tVaultHit = "%s is pecking your egg vault! Fly home!",
+	tVaultOpen = "%s broke your vault lock! Defend your eggs!",
+	tVaultBroke = "Vault lock broken! Grab an egg (E) before it closes",
+	tEggStolen = "%s stole your %s egg!",
+	tEggStole = "You stole a %s egg! Fly it home",
+	tEggBack = "Your stolen egg came back to the vault",
+	tVaultStored = "%s egg stored in your vault · hatches in %s",
+	tVaultFull = "Your egg vault is full",
+	tEggReady = "Egg ready but your coop is full",
+	tEggDrop = "The %s dropped an egg! Hold E to grab it",
+	tGuardOff = "Your %s guard went off duty. Beat one again to re-hire it",
+	tGuardRenew = "%s guard re-hired!",
+	guardLeft = "On duty %s",
+	vaultTag = "EGG VAULT",
 	btnUpgrades = "Upgrades",
 	btnStore = "Store",
-	btnLock = "Lock coop",
-	btnLocked = "Locked %ds",
-	btnLockCd = "Lock in %ds",
 	close = "Close",
 	upTitle = "Upgrades",
 	up_speed = "Wing speed",
@@ -366,14 +407,12 @@ S.en = {
 	tCarryFull = "Your feet are full. Fly home first",
 	tTired = "Too tired... land somewhere to rest",
 	tPoor = "Not enough coins",
-	tLocked = "That coop is locked",
 	tDeposit = "%s moved into your coop!",
 	tStolenFrom = "%s is stealing your %s!",
 	tStole = "You stole a %s! Fly home fast",
 	tDropped = "You dropped the pigeon!",
 	tNoPlot = "All coops are taken in this server",
 	tSold = "Sold for %s coins",
-	tLockOn = "Coop locked for 60 seconds",
 	tUpgraded = "Upgraded!",
 	tLuck = "%s turned on Server Luck x2!",
 	tBought = "Thanks for your purchase!",
@@ -395,7 +434,7 @@ S.en = {
 	ready = "ready",
 	btnGuards = "Guards",
 	guardsTitle = "Coop guards",
-	guardsBody = "Defeat creatures around the city to tame them. Station one at your coop and it attacks anyone who comes to steal.",
+	guardsBody = "Defeat creatures around the city to hire them. A guard works for a limited time (stronger ones longer), then leaves: beat one again to re-hire. It attacks anyone who comes to steal birds or eggs.",
 	guardOn = "On duty",
 	guardSet = "Station",
 	guardLocked = "Not tamed",
@@ -551,11 +590,28 @@ S.zh = {
 	carry = "攜帶 %d/%d",
 	stamina = "體力",
 	coop = "鴿舍 %d/%d",
+	up_lock = "蛋櫃鎖",
+	up_lock_d = "蛋櫃的鎖血量 +80",
+	pVault = "蛋櫃 %d/%d",
+	pVaultLock = "啄開蛋櫃鎖！%d/%d",
+	pVaultSteal = "偷一顆蛋！",
+	tVaultEmpty = "這個蛋櫃是空的",
+	tVaultHit = "%s 正在啄你的蛋櫃！快回家！",
+	tVaultOpen = "%s 打破了你的蛋櫃鎖！快保護你的蛋！",
+	tVaultBroke = "蛋櫃鎖打破了！趁關上前按 E 偷蛋",
+	tEggStolen = "%s 偷走了你的 %s 蛋！",
+	tEggStole = "你偷到一顆 %s 蛋！帶回家",
+	tEggBack = "被偷的蛋回到蛋櫃了",
+	tVaultStored = "%s 蛋放進蛋櫃 · %s 後孵化",
+	tVaultFull = "蛋櫃滿了",
+	tEggReady = "蛋孵好了，但鴿舍滿了",
+	tEggDrop = "%s 掉了一顆蛋！長按 E 搶",
+	tGuardOff = "你的保鑣 %s 下班了，再打敗一隻才能重新僱用",
+	tGuardRenew = "保鑣 %s 續約了！",
+	guardLeft = "值勤剩 %s",
+	vaultTag = "蛋櫃",
 	btnUpgrades = "升級",
 	btnStore = "商店",
-	btnLock = "鎖上鴿舍",
-	btnLocked = "已上鎖 %d 秒",
-	btnLockCd = "%d 秒後可上鎖",
 	close = "關閉",
 	upTitle = "升級",
 	up_speed = "翅膀速度",
@@ -590,14 +646,12 @@ S.zh = {
 	tCarryFull = "腳上已經抓滿了，先飛回家",
 	tTired = "好累⋯⋯先找地方降落休息",
 	tPoor = "金幣不夠",
-	tLocked = "這個鴿舍上鎖了",
 	tDeposit = "%s 住進你的鴿舍了！",
 	tStolenFrom = "%s 正在偷你的 %s！",
 	tStole = "你偷到一隻 %s！快飛回家",
 	tDropped = "鴿子被弄掉了！",
 	tNoPlot = "這個伺服器的鴿舍都被佔滿了",
 	tSold = "賣了 %s 金幣",
-	tLockOn = "鴿舍上鎖 60 秒",
 	tUpgraded = "升級成功！",
 	tLuck = "%s 開啟了全伺服器幸運 x2！",
 	tBought = "感謝購買！",
@@ -619,7 +673,7 @@ S.zh = {
 	ready = "可用",
 	btnGuards = "保鑣",
 	guardsTitle = "鴿舍保鑣",
-	guardsBody = "打敗城市裡的生物就能收服牠們。派一隻駐守你的鴿舍，有人來偷就會攻擊對方。",
+	guardsBody = "打敗城市裡的生物就能僱用牠們當保鑣。保鑣有值勤時間（越強越久），時間到就會離開，要再打敗一次才能續約。有人來偷鴿子或蛋時，牠會攻擊對方。",
 	guardOn = "值勤中",
 	guardSet = "派駐",
 	guardLocked = "尚未收服",
