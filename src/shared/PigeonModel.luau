@@ -87,6 +87,9 @@ function PigeonModel.build(opts: Opts?): Model
 	local tipC = darker(body, 0.55)
 	local skin = Color3.fromRGB(230, 107, 74)
 	local mat = Enum.Material.SmoothPlastic
+	if breed.metal then
+		mat = Enum.Material.Metal
+	end
 	if mutation == "gold" then
 		body, neckC, wingC, tipC = Color3.fromRGB(255, 200, 60), Color3.fromRGB(255, 220, 110), Color3.fromRGB(240, 180, 40), Color3.fromRGB(200, 130, 20)
 		mat = Enum.Material.Foil

@@ -83,6 +83,15 @@ local function describe(t: Instance): (string, Color3)
 	if t.Name == "Padlock" then
 		return Config.T("pPeck"), Color3.fromRGB(255, 204, 26)
 	end
+	if t.Name == "BossEgg" then
+		local g = player:GetAttribute("GrabUntil")
+		if typeof(g) == "number" and g > workspace:GetServerTimeNow() then
+			local pct = 1 - (g - workspace:GetServerTimeNow()) / Config.GrabTime
+			local bars = math.clamp(math.floor(pct * 10 + 0.5), 0, 10)
+			return Config.T("pGrab") .. " " .. string.rep("■", bars) .. string.rep("□", 10 - bars), Color3.fromRGB(255, 200, 90)
+		end
+		return Config.T("pGrab"), Color3.fromRGB(255, 230, 140)
+	end
 	if t.Name == "TrashCan" then
 		return Config.T("pTrash"), Color3.fromRGB(150, 220, 160)
 	end
@@ -137,6 +146,12 @@ local function candidates(out: { Instance })
 			end
 		end
 	end
+	local eggs = workspace:FindFirstChild("BossEggs")
+	if eggs then
+		for _, m in eggs:GetChildren() do
+			table.insert(out, m)
+		end
+	end
 	local srcs = workspace:FindFirstChild("FoodSources")
 	if srcs then
 		for _, m in srcs:GetChildren() do
@@ -184,7 +199,7 @@ function Interact.update(myPos: Vector3?)
 			local p = posOf(t)
 			if p then
 				local d = (p - myPos).Magnitude
-				local range = t.Name == "Padlock" and best + 4 or best
+				local range = (t.Name == "Padlock" or t.Name == "BossEgg") and best + 4 or best
 				if d < range then
 					best = d
 					target = t
@@ -198,14 +213,30 @@ function Interact.update(myPos: Vector3?)
 		frame.BackgroundColor3 = color
 		key.Visible = not UserInputService.TouchEnabled
 		gui.Adornee = if target:IsA("Model") then target.PrimaryPart else target :: BasePart
-		gui.StudsOffset = Vector3.new(0, target.Name == "Padlock" and 4 or 6.2, 0)
+		gui.StudsOffset = Vector3.new(0, if target.Name == "Padlock" then 4 elseif target.Name == "BossEgg" then 3.5 else 6.2, 0)
 		gui.Enabled = true
 	else
 		gui.Enabled = false
 	end
 end
 
+-- Boss eggs: hold to grab (the server times it and cancels it if you get hit).
+local grabbing = false
+function Interact.release()
+	if grabbing then
+		grabbing = false
+		local remote = Remotes:WaitForChild("Grab") :: RemoteEvent
+		remote:FireServer(nil, false)
+	end
+end
+
 function Interact.fire()
+	if target and target.Name == "BossEgg" then
+		grabbing = true
+		local remote = Remotes:WaitForChild("Grab") :: RemoteEvent
+		remote:FireServer(target, true)
+		return
+	end
 	if target and target.Name == "Nest" and target:GetAttribute("Ready") ~= true then
 		if Interact.onNest then
 			Interact.onNest()

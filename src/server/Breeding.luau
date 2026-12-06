@@ -162,6 +162,7 @@ function Breeding.hatch(player: Player)
 	eggs[player] = nil
 	refresh(player)
 	Net.toast(player, "tHatched", egg.result)
+	PS.addXP(player, Config.XP.hatch)
 	PS.say(player, "HATCHED!", Color3.fromRGB(255, 230, 120))
 end
 

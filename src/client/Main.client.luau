@@ -16,6 +16,7 @@ local Events = require(script.Parent:WaitForChild("Events"))
 Flight.say = Visuals.say
 Flight.puff = Visuals.puff
 Flight.onInteract = Interact.fire
+Flight.onInteractUp = Interact.release
 Flight.audio = Audio
 Visuals.audio = Audio
 Audio.start()

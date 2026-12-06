@@ -61,6 +61,12 @@
         },
         "SetLook": {
           "$className": "RemoteEvent"
+        },
+        "Grab": {
+          "$className": "RemoteEvent"
+        },
+        "Talent": {
+          "$className": "RemoteEvent"
         }
       }
     },

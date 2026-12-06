@@ -420,6 +420,40 @@ function Visuals.start(Flight)
 			end
 		end
 	end)
+	-- the bounty crown floats over whoever is the richest pigeon on the server
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			for _, p in Players:GetPlayers() do
+				local ch = p.Character
+				local r = ch and ch.PrimaryPart
+				if r then
+					local tag = r:FindFirstChild("BountyTag")
+					local on = p:GetAttribute("Bounty") == true
+					if on and not tag then
+						local g = Instance.new("BillboardGui")
+						g.Name = "BountyTag"
+						g.Size = UDim2.fromOffset(140, 50)
+						g.StudsOffset = Vector3.new(0, 6.5, 0)
+						g.AlwaysOnTop = true
+						g.MaxDistance = 400
+						local l = Instance.new("TextLabel")
+						l.Size = UDim2.fromScale(1, 1)
+						l.BackgroundTransparency = 1
+						l.Font = Enum.Font.FredokaOne
+						l.TextScaled = true
+						l.TextColor3 = Color3.fromRGB(255, 205, 40)
+						l.TextStrokeTransparency = 0
+						l.Text = "👑 " .. Config.T("bounty")
+						l.Parent = g
+						g.Parent = r
+					elseif not on and tag then
+						tag:Destroy()
+					end
+				end
+			end
+		end
+	end)
 end
 
 return Visuals

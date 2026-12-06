@@ -58,6 +58,7 @@ local function win()
 	for p in helpers do
 		if p.Parent then
 			PS.addCoins(p, 300)
+			PS.addXP(p, Config.XP.raid)
 			PS.say(p, "+300", Color3.fromRGB(255, 220, 90))
 		end
 	end

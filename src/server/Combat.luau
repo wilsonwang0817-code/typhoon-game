@@ -27,19 +27,9 @@ local function beak(p: Player): number
 	return PS.attrN(p, "Up_beak", 0)
 end
 
--- Players you're allowed to hit: thieves carrying pigeons, or anyone inside your coop area.
+-- Players you're allowed to hit (thieves, intruders, egg grabbers, the bounty) -- see PlayerService.
 local function hostilePlayers(owner: Player): { Player }
-	local out = {}
-	local myPlot = PS.plotOf(owner)
-	for _, p in Players:GetPlayers() do
-		if p ~= owner then
-			local r = PS.getRoot(p)
-			if r and (PS.attrN(p, "CarryCount", 0) > 0 or (myPlot and PS.inZone(myPlot, r.Position))) then
-				table.insert(out, p)
-			end
-		end
-	end
-	return out
+	return PS.hostileTo(owner)
 end
 
 local function updateCharges(p: Player): { n: number, t: number }
@@ -49,9 +39,10 @@ local function updateCharges(p: Player): { n: number, t: number }
 		c = { n = C.DartCharges, t = t }
 		charges[p] = c
 	end
-	while c.n < C.DartCharges and t - c.t >= C.DartRegen do
+	local regen = C.DartRegen / PS.talentMult(p, "quick")
+	while c.n < C.DartCharges and t - c.t >= regen do
 		c.n += 1
-		c.t += C.DartRegen
+		c.t += regen
 	end
 	if c.n >= C.DartCharges then
 		c.t = t
@@ -146,7 +137,7 @@ local function stepDarts(dt: number)
 			for _, p in hostilePlayers(d.owner) do
 				local r = PS.getRoot(p)
 				if r and (r.Position - pos).Magnitude < 3.5 then
-					PS.hit(p, "dart", Vector3.new(d.vel.X, 0, d.vel.Z).Unit)
+					PS.hit(p, "dart", Vector3.new(d.vel.X, 0, d.vel.Z).Unit, d.owner)
 					Net.say("THWIP!", r.Position + Vector3.new(0, 3.5, 0), Color3.fromRGB(200, 230, 255))
 					done = true
 					break
@@ -173,8 +164,9 @@ local function onGust(player: Player)
 	if not root or (gustAt[player] or 0) > os.clock() then
 		return
 	end
-	gustAt[player] = os.clock() + C.GustCooldown
-	player:SetAttribute("GustReadyAt", workspace:GetServerTimeNow() + C.GustCooldown)
+	local cd = C.GustCooldown / PS.talentMult(player, "quick")
+	gustAt[player] = os.clock() + cd
+	player:SetAttribute("GustReadyAt", workspace:GetServerTimeNow() + cd)
 	local pos = root.Position
 	Net.say("WHOOSH!", pos + Vector3.new(0, 4, 0), Color3.fromRGB(200, 240, 255))
 	Creatures.damageRadius(player, pos, C.GustRadius, C.GustDamage + C.GustPerBeak * beak(player))
@@ -182,7 +174,7 @@ local function onGust(player: Player)
 		local r = PS.getRoot(p)
 		if r and (r.Position - pos).Magnitude < C.GustRadius then
 			local away = Vector3.new(r.Position.X - pos.X, 0, r.Position.Z - pos.Z)
-			PS.hit(p, "gust", if away.Magnitude > 0.1 then away.Unit else nil)
+			PS.hit(p, "gust", if away.Magnitude > 0.1 then away.Unit else nil, player)
 		end
 	end
 	World.knockNPCs(pos, C.GustRadius)
@@ -201,7 +193,7 @@ local function stepDives()
 					for _, other in hostilePlayers(p) do
 						local orr = PS.getRoot(other)
 						if orr and (orr.Position - r.Position).Magnitude < 5 then
-							PS.hit(other, "dive", Vector3.new(v.X, 0, v.Z).Unit)
+							PS.hit(other, "dive", Vector3.new(v.X, 0, v.Z).Unit, p)
 							hit = true
 							break
 						end

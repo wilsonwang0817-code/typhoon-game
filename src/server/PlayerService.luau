@@ -13,7 +13,7 @@ local PlayerService = {}
 
 export type Rec = { b: string, m: string }
 type Origin = { userId: number, plot: number, slot: number }
-type Carried = { rec: Rec, model: Model, origin: Origin? }
+type Carried = { rec: Rec, model: Model, origin: Origin?, egg: string?, best: boolean? }
 type Coop = {
 	owner: Player?,
 	slots: { [number]: Rec },
@@ -109,6 +109,69 @@ function PlayerService.addCoins(player: Player, n: number)
 	if v and v:IsA("NumberValue") then
 		v.Value = math.floor(c)
 	end
+end
+
+local function setStat(player: Player, name: string, value: number)
+	local ls = player:FindFirstChild("leaderstats")
+	local v = ls and ls:FindFirstChild(name)
+	if v and (v:IsA("NumberValue") or v:IsA("IntValue")) then
+		v.Value = math.floor(value)
+	end
+end
+
+function PlayerService.addStat(player: Player, attr: string, n: number)
+	local v = attrN(player, attr, 0) + n
+	player:SetAttribute(attr, v)
+	setStat(player, if attr == "BossKills" then "Bosses" else attr, v)
+end
+
+------------------------------------------------------------------ levels & talents
+function PlayerService.talentLevel(player: Player, key: string): number
+	return attrN(player, "Tal_" .. key, 0)
+end
+
+-- Multiplier for power / greed / quick (1 + per * level); tough is a reduction, see hit().
+function PlayerService.talentMult(player: Player, key: string): number
+	local t = Config.Talent(key)
+	if not t then
+		return 1
+	end
+	return 1 + t.per * attrN(player, "Tal_" .. key, 0)
+end
+
+function PlayerService.addXP(player: Player, n: number)
+	if n <= 0 or not player.Parent then
+		return
+	end
+	local xp = attrN(player, "XP", 0) + n
+	local level = attrN(player, "Level", 1)
+	local ups = 0
+	while xp >= Config.XPNeed(level) do
+		xp -= Config.XPNeed(level)
+		level += 1
+		ups += 1
+	end
+	player:SetAttribute("XP", xp)
+	if ups > 0 then
+		player:SetAttribute("Level", level)
+		player:SetAttribute("TalentPts", attrN(player, "TalentPts", 0) + ups)
+		setStat(player, "Lv", level)
+		Net.toast(player, "tLevelUp", level)
+		PlayerService.say(player, "LEVEL UP!", Color3.fromRGB(140, 220, 255))
+	end
+end
+
+local function onTalent(player: Player, key: any)
+	if typeof(key) ~= "string" then
+		return
+	end
+	local t = Config.Talent(key)
+	local pts = attrN(player, "TalentPts", 0)
+	if not t or pts < 1 or attrN(player, "Tal_" .. key, 0) >= t.max then
+		return
+	end
+	player:SetAttribute("TalentPts", pts - 1)
+	player:SetAttribute("Tal_" .. key, attrN(player, "Tal_" .. key, 0) + 1)
 end
 
 function PlayerService.say(player: Player, text: string, color: Color3?)
@@ -331,6 +394,49 @@ function PlayerService.pickUp(player: Player, rec: Rec, origin: Origin?)
 	updateCarryAttr(player)
 end
 
+-- A world-boss egg, carried like a pigeon; hatches at the coop (best = the MVP's egg).
+function PlayerService.pickUpEgg(player: Player, bossKey: string, best: boolean?)
+	local s = state[player]
+	local root = PlayerService.getRoot(player)
+	if not s or not root then
+		return
+	end
+	local tier = 3
+	for _, b in Config.WorldBosses do
+		if b.key == bossKey then
+			tier = b.tier
+		end
+	end
+	local m = Instance.new("Model")
+	m.Name = "CarriedEgg"
+	local e = Instance.new("Part")
+	e.Name = "Root"
+	e.Massless = true
+	e.CanCollide = false
+	e.CanQuery = false
+	e.CanTouch = false
+	e.Size = Vector3.new(1.6, 2, 1.6)
+	e.Color = Config.Rarities[tier].color:Lerp(Color3.new(1, 1, 1), 0.4)
+	e.Material = Enum.Material.SmoothPlastic
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = e
+	e.Parent = m
+	m.PrimaryPart = e
+	local i = #s.carry
+	local off = CFrame.new(0, -2.1, 0.2 + i * 1.6)
+	m:PivotTo(root.CFrame * off)
+	local w = Instance.new("Weld")
+	w.Part0 = root
+	w.Part1 = e
+	w.C0 = off
+	w.Parent = e
+	m.Parent = carriedFolder
+	table.insert(s.carry, { rec = { b = "", m = "" }, model = m, egg = bossKey, best = best })
+	updateCarryAttr(player)
+	player:SetAttribute("EggCount", attrN(player, "EggCount", 0) + 1)
+end
+
 -- Drop everything the player carries: stolen birds go home if possible, others become wild again.
 function PlayerService.dropCarried(player: Player)
 	local s = state[player]
@@ -342,7 +448,12 @@ function PlayerService.dropCarried(player: Player)
 	for _, c in s.carry do
 		c.model:Destroy()
 		local home = false
-		if c.origin then
+		if c.egg then
+			if deps.Boss then
+				deps.Boss.dropEgg(c.egg, pos)
+			end
+			home = true
+		elseif c.origin then
 			local cp = coops[c.origin.plot]
 			if cp and cp.owner and cp.owner.UserId == c.origin.userId and not cp.slots[c.origin.slot] then
 				placeBird(c.origin.plot, c.origin.slot, c.rec)
@@ -355,6 +466,7 @@ function PlayerService.dropCarried(player: Player)
 	end
 	table.clear(s.carry)
 	updateCarryAttr(player)
+	player:SetAttribute("EggCount", 0)
 	Net.toast(player, "tDropped")
 end
 
@@ -363,13 +475,95 @@ function PlayerService.isInvulnerable(player: Player): boolean
 	return s == nil or os.clock() < s.invUntil
 end
 
--- Car / cat / air-drop hit: knock the pigeon around and make it drop what it carries.
-function PlayerService.hit(player: Player, kind: string, dir: Vector3?)
+-- Who `attacker` may hit: thieves carrying birds or eggs, anyone inside the attacker's coop,
+-- anyone grabbing a boss egg, and whoever wears the bounty crown.
+function PlayerService.canHit(attacker: Player, other: Player): boolean
+	if attacker == other then
+		return false
+	end
+	local r = PlayerService.getRoot(other)
+	if not r then
+		return false
+	end
+	if attrN(other, "CarryCount", 0) > 0 or attrN(other, "GrabUntil", 0) > now() or other:GetAttribute("Bounty") then
+		return true
+	end
+	local myPlot = PlayerService.plotOf(attacker)
+	return myPlot ~= nil and inZone(myPlot, r.Position)
+end
+
+function PlayerService.hostileTo(attacker: Player): { Player }
+	local out = {}
+	for _, p in Players:GetPlayers() do
+		if PlayerService.canHit(attacker, p) then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
+local bountyHolder: Player? = nil
+local bountyAt = 0
+
+local function claimBounty(victim: Player, attacker: Player)
+	if bountyHolder ~= victim or not attacker.Parent then
+		return
+	end
+	local value = math.max(Config.Bounty.min, math.floor(attrN(victim, "Coins", 0) * Config.Bounty.pct))
+	victim:SetAttribute("Bounty", nil)
+	bountyHolder = nil
+	bountyAt = os.clock() + 60 -- a minute of peace before a new crown is handed out
+	PlayerService.addCoins(attacker, value)
+	for _, p in Players:GetPlayers() do
+		Net.toast(p, "tBountyClaim", attacker.DisplayName, victim.DisplayName, Config.Short(value))
+	end
+	PlayerService.say(attacker, "BOUNTY!", Color3.fromRGB(255, 210, 60))
+end
+
+local function tickBounty()
+	if os.clock() < bountyAt then
+		return
+	end
+	local list = Players:GetPlayers()
+	local best: Player? = nil
+	if #list >= Config.Bounty.minPlayers then
+		for _, p in list do
+			if not best or attrN(p, "Coins", 0) > attrN(best, "Coins", 0) then
+				best = p
+			end
+		end
+	end
+	if best and attrN(best, "Coins", 0) < Config.Bounty.min * 2 then
+		best = nil
+	end
+	if best == bountyHolder then
+		return
+	end
+	if bountyHolder and bountyHolder.Parent then
+		bountyHolder:SetAttribute("Bounty", nil)
+	end
+	bountyHolder = best
+	if best then
+		best:SetAttribute("Bounty", true)
+		Net.toast(best, "tBountyOn")
+		for _, p in list do
+			if p ~= best then
+				Net.toast(p, "tBountyNew", best.DisplayName)
+			end
+		end
+	end
+end
+
+-- Car / cat / air-drop / player hit: knock the pigeon around and make it drop what it carries.
+function PlayerService.hit(player: Player, kind: string, dir: Vector3?, attacker: Player?)
 	local s = state[player]
 	if not s or os.clock() < s.invUntil then
 		return
 	end
 	s.invUntil = os.clock() + 1.5
+	if deps.Boss then
+		deps.Boss.interrupt(player)
+	end
 	Net.hit(player, kind, dir)
 	PlayerService.dropCarried(player)
 	-- coins are your health: lose some (scattered on the ground), knocked out at zero
@@ -377,7 +571,9 @@ function PlayerService.hit(player: Player, kind: string, dir: Vector3?)
 	local coins = attrN(player, "Coins", 0)
 	local loss = 0
 	if coins > 0 then
-		loss = math.min(coins, math.max(Config.HitLossMin, math.floor(coins * Config.HitLossPct * (Config.HitMult[kind] or 1))))
+		local tough = Config.Talent("tough")
+		local soften = math.max(0.3, 1 - (if tough then tough.per else 0) * attrN(player, "Tal_tough", 0))
+		loss = math.min(coins, math.max(Config.HitLossMin, math.floor(coins * Config.HitLossPct * (Config.HitMult[kind] or 1) * soften)))
 		PlayerService.addCoins(player, -loss)
 		if root then
 			Net.say("-$" .. Config.Short(loss), root.Position + Vector3.new(0, 4.5, 0), Color3.fromRGB(255, 90, 80))
@@ -386,7 +582,12 @@ function PlayerService.hit(player: Player, kind: string, dir: Vector3?)
 			end
 		end
 	end
-	if coins - loss <= 0 then
+	-- the bounty holder is knocked out by any hit from another player
+	local bountyKO = attacker ~= nil and bountyHolder == player
+	if bountyKO and attacker then
+		claimBounty(player, attacker)
+	end
+	if coins - loss <= 0 or bountyKO then
 		s.invUntil = os.clock() + 3
 		Net.toast(player, "tKO")
 		local plot = PlayerService.plotOf(player)
@@ -667,7 +868,15 @@ local function saveData(player: Player)
 		skin = player:GetAttribute("Skin") or "",
 		hat = player:GetAttribute("Hat") or "",
 		egg = if deps.Breeding then deps.Breeding.serialize(player) else nil,
+		level = attrN(player, "Level", 1),
+		xp = attrN(player, "XP", 0),
+		pts = attrN(player, "TalentPts", 0),
+		tal = {},
+		bosses = attrN(player, "BossKills", 0),
 	}
+	for _, t in Config.Talents do
+		data.tal[t.key] = attrN(player, "Tal_" .. t.key, 0)
+	end
 	for _, u in Config.Upgrades do
 		data.up[u.key] = attrN(player, "Up_" .. u.key, 0)
 	end
@@ -682,7 +891,7 @@ local function saveData(player: Player)
 	local s = state[player]
 	if s then
 		for _, c in s.carry do
-			if not c.origin then
+			if not c.origin and not c.egg then
 				table.insert(data.birds, { s = 0, b = c.rec.b, m = c.rec.m })
 			end
 		end
@@ -705,7 +914,16 @@ local function onPlayerAdded(player: Player)
 		player:SetAttribute("Up_" .. u.key, math.clamp(v or 0, 0, u.max))
 	end
 	player:SetAttribute("CarryCount", 0)
+	player:SetAttribute("EggCount", 0)
 	player:SetAttribute("Income", 0)
+	player:SetAttribute("Level", math.max(1, math.floor(tonumber(data.level) or 1)))
+	player:SetAttribute("XP", math.max(0, tonumber(data.xp) or 0))
+	player:SetAttribute("TalentPts", math.max(0, math.floor(tonumber(data.pts) or 0)))
+	player:SetAttribute("BossKills", math.max(0, math.floor(tonumber(data.bosses) or 0)))
+	for _, t in Config.Talents do
+		local v = if typeof(data.tal) == "table" then tonumber(data.tal[t.key]) else 0
+		player:SetAttribute("Tal_" .. t.key, math.clamp(math.floor(v or 0), 0, t.max))
+	end
 	player:SetAttribute("GiftAt", now() + Config.GiftEvery)
 	local guardList = {}
 	if typeof(data.guards) == "table" then
@@ -760,6 +978,17 @@ local function onPlayerAdded(player: Player)
 	cv.Name = "Coins"
 	cv.Value = math.floor(attrN(player, "Coins", 0))
 	cv.Parent = ls
+	local worth = Instance.new("NumberValue")
+	worth.Name = "Worth"
+	worth.Parent = ls
+	local lv = Instance.new("IntValue")
+	lv.Name = "Lv"
+	lv.Value = attrN(player, "Level", 1)
+	lv.Parent = ls
+	local bk = Instance.new("IntValue")
+	bk.Name = "Bosses"
+	bk.Value = attrN(player, "BossKills", 0)
+	bk.Parent = ls
 	ls.Parent = player
 	if deps.Shop then
 		deps.Shop.onJoin(player)
@@ -807,9 +1036,12 @@ local function onPlayerRemoving(player: Player)
 	saveData(player)
 	local s = state[player]
 	if s then
+		local root = PlayerService.getRoot(player)
 		for _, c in s.carry do
 			c.model:Destroy()
-			if c.origin then
+			if c.egg and deps.Boss and root then
+				deps.Boss.dropEgg(c.egg, root.Position)
+			elseif c.origin then
 				-- give stolen birds back to their owner
 				local cp = coops[c.origin.plot]
 				if cp and cp.owner and cp.owner.UserId == c.origin.userId and not cp.slots[c.origin.slot] then
@@ -819,6 +1051,9 @@ local function onPlayerRemoving(player: Player)
 		end
 	end
 	state[player] = nil
+	if bountyHolder == player then
+		bountyHolder = nil
+	end
 	if deps.Breeding then
 		deps.Breeding.clear(player)
 	end
@@ -858,6 +1093,11 @@ local function tickIncome()
 			end
 			inc = math.floor(inc)
 			owner:SetAttribute("Income", inc)
+			local worth = 0
+			for _, rec in cp.slots do
+				worth += sellValue(rec)
+			end
+			setStat(owner, "Worth", worth)
 			local root = PlayerService.getRoot(owner)
 			if root and inZone(plot, root.Position) then
 				PlayerService.addCoins(owner, inc + cp.bank)
@@ -887,7 +1127,15 @@ local function tickDeposit()
 				local keep = {}
 				for _, c in s.carry do
 					local slot = freeSlot(plot)
-					if slot then
+					if slot and c.egg then
+						c.model:Destroy()
+						local rec = if deps.Boss then deps.Boss.rollEgg(c.egg, c.best) else { b = "street", m = "" }
+						placeBird(plot, slot, rec)
+						Net.toast(player, "tEggHatch", rec)
+						PlayerService.addXP(player, Config.XP.hatch)
+						PlayerService.say(player, "HATCHED!", Color3.fromRGB(255, 220, 90))
+						player:SetAttribute("EggCount", math.max(0, attrN(player, "EggCount", 0) - 1))
+					elseif slot then
 						c.model:Destroy()
 						placeBird(plot, slot, c.rec)
 						Net.toast(player, "tDeposit", c.rec)
@@ -931,6 +1179,8 @@ function PlayerService.start(services: any)
 	interact.OnServerEvent:Connect(onInteract)
 	upgrade.OnServerEvent:Connect(onUpgrade)
 	lock.OnServerEvent:Connect(onLock)
+	local talent = R:WaitForChild("Talent") :: RemoteEvent
+	talent.OnServerEvent:Connect(onTalent)
 	local setLook = R:WaitForChild("SetLook") :: RemoteEvent
 	local lookAt: { [Player]: number } = {}
 	setLook.OnServerEvent:Connect(function(player: Player, skin: any, hat: any)
@@ -976,15 +1226,13 @@ function PlayerService.start(services: any)
 			return
 		end
 		-- other pigeons: only thieves carrying birds, or anyone intruding on your coop
-		local myPlot = PlayerService.plotOf(player)
 		for _, other in Players:GetPlayers() do
 			local r = if other ~= player then PlayerService.getRoot(other) else nil
 			if r then
 				local d = r.Position - pos
 				if d.Magnitude < Config.PeckRange and (d.Magnitude < 3 or fwd:Dot(d.Unit) > 0.2) then
-					local intruding = myPlot ~= nil and inZone(myPlot, r.Position)
-					if attrN(other, "CarryCount", 0) > 0 or intruding then
-						PlayerService.hit(other, "peck", fwd)
+					if PlayerService.canHit(player, other) then
+						PlayerService.hit(other, "peck", fwd, player)
 						Net.say("PECK!", r.Position + Vector3.new(0, 3.5, 0), Color3.fromRGB(255, 160, 90))
 						return
 					end
@@ -1039,6 +1287,9 @@ function PlayerService.start(services: any)
 			tickDeposit()
 			if n % 4 == 0 then
 				tickIncome()
+			end
+			if n % (Config.Bounty.refresh * 4) == 0 then
+				tickBounty()
 			end
 			if n % 480 == 0 then
 				for _, p in Players:GetPlayers() do

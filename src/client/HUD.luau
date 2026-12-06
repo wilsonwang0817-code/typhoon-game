@@ -128,6 +128,39 @@ end
 
 local Audio: any = nil
 
+-- A little 3D picture of a pigeon. Undiscovered ones are drawn as a black silhouette.
+local function pigeonView(parent: Instance, rec: { b: string, m: string }, known: boolean, props: { [string]: any }): ViewportFrame
+	local vf = new("ViewportFrame", props, parent)
+	vf.BackgroundTransparency = 1
+	vf.Ambient = Color3.fromRGB(170, 170, 170)
+	vf.LightColor = Color3.fromRGB(255, 250, 240)
+	vf.LightDirection = Vector3.new(-1, -1.5, -0.6)
+	local ok, m = pcall(PigeonModel.build, { breed = rec.b, mutation = rec.m })
+	if not ok or not m then
+		return vf
+	end
+	for _, d in m:GetDescendants() do
+		if d:IsA("BillboardGui") or d:IsA("ParticleEmitter") or d:IsA("Light") then
+			d:Destroy()
+		end
+	end
+	m:PivotTo(CFrame.new())
+	m.Parent = vf
+	local cf, size = m:GetBoundingBox()
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 30
+	local dist = math.max(size.X, size.Y, size.Z) * 2.3
+	local dir = Vector3.new(1, 0.45, -1.1).Unit
+	cam.CFrame = CFrame.lookAt(cf.Position + dir * dist, cf.Position)
+	cam.Parent = vf
+	vf.CurrentCamera = cam
+	if not known then
+		vf.ImageColor3 = Color3.new(0, 0, 0)
+		vf.ImageTransparency = 0.1
+	end
+	return vf
+end
+
 function HUD.start(Flight, Interact, audio)
 	Audio = audio
 	local gui = new("ScreenGui", { Name = "PigeonHUD", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
@@ -198,6 +231,11 @@ function HUD.start(Flight, Interact, audio)
 	vlist(eventCard, 2, Enum.HorizontalAlignment.Center)
 	local eventTitle = text(eventCard, { Font = Enum.Font.FredokaOne, TextSize = 20, TextColor3 = Color3.fromRGB(30, 70, 140), LayoutOrder = 1 })
 	local eventDesc = text(eventCard, { Font = Enum.Font.Gotham, TextSize = 14, TextColor3 = MUTE, LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Center }, UDim.new(0, 360))
+	local bossCard = card(top, { LayoutOrder = 2, BackgroundColor3 = Color3.fromRGB(255, 232, 214), Visible = false })
+	padding(bossCard, 14, 8)
+	vlist(bossCard, 2, Enum.HorizontalAlignment.Center)
+	local bossTitle = text(bossCard, { Font = Enum.Font.FredokaOne, TextSize = 21, TextColor3 = Color3.fromRGB(170, 60, 20), LayoutOrder = 1 })
+	local bossRankText = text(bossCard, { Font = Enum.Font.GothamBold, TextSize = 15, TextColor3 = MUTE, LayoutOrder = 2 })
 	local comboText = text(top, { Font = Enum.Font.FredokaOne, TextSize = 24, TextColor3 = Color3.fromRGB(255, 120, 60), TextStrokeTransparency = 0, TextStrokeColor3 = PAPER, LayoutOrder = 4, Visible = false })
 	local luckCard = card(top, { LayoutOrder = 3, BackgroundColor3 = Color3.fromRGB(236, 255, 236), Visible = false })
 	padding(luckCard, 12, 6)
@@ -216,6 +254,13 @@ function HUD.start(Flight, Interact, audio)
 	local carryText = text(status, { TextSize = 15, LayoutOrder = 2 })
 	local coopText = text(status, { TextSize = 15, LayoutOrder = 3, TextColor3 = MUTE })
 	local atkText = text(status, { TextSize = 14, LayoutOrder = 4, TextColor3 = Color3.fromRGB(60, 110, 170) })
+	local lvRow = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = 0 }, status)
+	hlist(lvRow, 8)
+	local lvText = text(lvRow, { TextSize = 15, LayoutOrder = 1, TextColor3 = Color3.fromRGB(40, 110, 190) })
+	local xpBack, xpFill = barFrame(lvRow, 100, Color3.fromRGB(120, 200, 255))
+	xpBack.LayoutOrder = 2
+	local bountyText = text(status, { Text = "👑 " .. Config.T("bounty"), TextSize = 15, LayoutOrder = 5, TextColor3 = Color3.fromRGB(200, 120, 0), Visible = false })
+	local draftText = text(status, { Text = Config.T("draft"), TextSize = 14, LayoutOrder = 6, TextColor3 = Color3.fromRGB(40, 150, 200), Visible = false })
 
 	-- left: menu buttons
 	local menu = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.45, 0), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY }, gui)
@@ -235,6 +280,8 @@ function HUD.start(Flight, Interact, audio)
 	bDex.LayoutOrder = 6
 	local bStyle = button(menu, Config.T("btnStyle"), Color3.fromRGB(255, 225, 160), 150)
 	bStyle.LayoutOrder = 7
+	local bTal = button(menu, Config.T("btnTalents"), Color3.fromRGB(160, 220, 255), 150)
+	bTal.LayoutOrder = 8
 
 	-- objective arrow (home when carrying, cage during a raid)
 	local arrow = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(80, 70), Visible = false }, gui)
@@ -272,14 +319,19 @@ function HUD.start(Flight, Interact, audio)
 		for i = 1, args.n do
 			args[i] = translateArg(args[i])
 		end
-		showToast(Config.T(k, table.unpack(args, 1, args.n)), 3.2)
+		showToast(Config.T(k, table.unpack(args, 1, args.n)), if k == "tMVP" or k == "bossWarn" or k == "tBountyOn" then 5 else 3.2)
+		if k == "bossWarn" or k == "tBountyNew" then
+			if Audio then
+				Audio.play("alarm", nil, 0.9)
+			end
+		end
 		if k == "tStolenFrom" then
 			if Audio then
 				Audio.play("alarm", nil, 1.4)
 				task.delay(0.15, Audio.play, "alarm", nil, 1.7)
 			end
 			Flight.shake(0.6)
-		elseif k == "tDeposit" or k == "tTamed" or k == "tUpgraded" or k == "tBossDown" then
+		elseif k == "tDeposit" or k == "tTamed" or k == "tUpgraded" or k == "tBossDown" or k == "tLevelUp" or k == "tEggHatch" or k == "tMVP" or k == "tGrabbed" or k == "tBossReward" then
 			if Audio then
 				Audio.play("win", nil, 1)
 			end
@@ -469,7 +521,7 @@ function HUD.start(Flight, Interact, audio)
 		local count = num("DexCount")
 		openModal(Config.T("dexTitle"), Config.T("dexBody", count, total, math.floor(count * Config.DexBonus * 100 + 0.5)), function(area)
 			local sf = scroller(area, 340)
-			new("UIGridLayout", { CellSize = UDim2.fromOffset(98, 62), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
+			new("UIGridLayout", { CellSize = UDim2.fromOffset(98, 112), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
 			local order = 0
 			for _, b in Config.BreedOrder do
 				local rar = Config.Rarities[Config.Breeds[b].rarity]
@@ -480,6 +532,7 @@ function HUD.start(Flight, Interact, audio)
 					corner(cell, 8)
 					padding(cell, 4, 4)
 					vlist(cell, 0, Enum.HorizontalAlignment.Center)
+					pigeonView(cell, { b = b, m = mu }, got == true, { Size = UDim2.fromOffset(86, 62), LayoutOrder = 0, ZIndex = 24 })
 					text(cell, {
 						Text = if got then Config.Name({ b = b, m = mu }) else Config.T("unknown"),
 						TextSize = 12,
@@ -501,6 +554,44 @@ function HUD.start(Flight, Interact, audio)
 		end, nil)
 	end
 	bDex.Activated:Connect(openDex)
+
+	local function openTalents()
+		local buttons: { [string]: TextButton } = {}
+		local header: TextLabel? = nil
+		local function refresh()
+			local pts = num("TalentPts")
+			if header then
+				header.Text = Config.T("talPoints", pts)
+			end
+			for _, t in Config.Talents do
+				local b = buttons[t.key]
+				if b then
+					local lv = num("Tal_" .. t.key)
+					if lv >= t.max then
+						b.Text = Config.T("maxed") .. "\n" .. Config.T("lvl", lv)
+						b.BackgroundColor3 = Color3.fromRGB(220, 225, 230)
+					else
+						b.Text = "+1\n" .. Config.T("lvl", lv) .. " / " .. t.max
+						b.BackgroundColor3 = if pts > 0 then TAXI else Color3.fromRGB(230, 232, 236)
+					end
+				end
+			end
+		end
+		local level = math.max(1, num("Level"))
+		openModal(Config.T("talTitle", level), Config.T("talBody"), function(area)
+			header = text(area, { TextSize = 18, LayoutOrder = 0, ZIndex = 23, TextColor3 = Color3.fromRGB(40, 110, 190) })
+			for i, t in Config.Talents do
+				local _, b = row(area, i, Config.T("tal_" .. t.key), Config.T("tal_" .. t.key .. "_d"))
+				buttons[t.key] = b
+				b.Activated:Connect(function()
+					local remote = Remotes:WaitForChild("Talent") :: RemoteEvent
+					remote:FireServer(t.key)
+				end)
+			end
+		end, refresh)
+		refresh()
+	end
+	bTal.Activated:Connect(openTalents)
 
 	local function openStyle()
 		local skinButtons: { [string]: TextButton } = {}
@@ -853,6 +944,38 @@ function HUD.start(Flight, Interact, audio)
 		end
 		coopText.Text = Config.T("coop", filled, math.min(Config.MaxSlots, Config.BaseSlots + num("Up_slots")))
 
+		-- level, xp, bounty, drafting
+		local level = math.max(1, num("Level"))
+		lvText.Text = Config.T("lvShort", level)
+		xpFill.Size = UDim2.fromScale(math.clamp(num("XP") / Config.XPNeed(level), 0, 1), 1)
+		local pts = num("TalentPts")
+		bTal.Text = if pts > 0 then Config.T("btnTalents") .. " (" .. pts .. ")" else Config.T("btnTalents")
+		bTal.BackgroundColor3 = if pts > 0 and math.floor(os.clock() * 2) % 2 == 0 then TAXI else Color3.fromRGB(160, 220, 255)
+		bountyText.Visible = player:GetAttribute("Bounty") == true
+		draftText.Visible = Flight.drafting == true
+
+		-- world boss banner
+		local bs = workspace:GetAttribute("BossState")
+		local bk = workspace:GetAttribute("BossKey")
+		local bEnds = workspace:GetAttribute("BossEndsAt")
+		local bLeft = math.max(0, math.ceil((if typeof(bEnds) == "number" then bEnds else t) - t))
+		if (bs == "warning" or bs == "active") and typeof(bk) == "string" then
+			bossCard.Visible = true
+			local bname = Config.T("c_" .. bk)
+			if bs == "warning" then
+				bossTitle.Text = Config.T("bossWarn", bname, bLeft)
+			else
+				bossTitle.Text = Config.T("bossActive", bname, string.format("%d:%02d", bLeft // 60, bLeft % 60))
+			end
+			local rank = num("BossRank")
+			bossRankText.Visible = rank > 0
+			if rank > 0 then
+				bossRankText.Text = Config.T("bossRank", rank, Config.Short(num("BossDmg")))
+			end
+		else
+			bossCard.Visible = false
+		end
+
 		-- lock button state
 		local lockedUntil, lockReady = num("LockedUntil"), num("LockReady")
 		if lockedUntil > t then
@@ -909,6 +1032,21 @@ function HUD.start(Flight, Interact, audio)
 			tgt = Layout.plotSpawn(plot)
 		elseif rs == "active" or rs == "warning" then
 			tgt = Layout.CAGE
+		elseif bs == "active" or bs == "warning" then
+			local bp = workspace:GetAttribute("BossPos")
+			tgt = if typeof(bp) == "Vector3" then bp else nil
+		else
+			local eggs = workspace:FindFirstChild("BossEggs")
+			if eggs and s.ready then
+				local bestD = math.huge
+				for _, m in eggs:GetChildren() do
+					local pp = m:IsA("Model") and m.PrimaryPart
+					if pp and (pp.Position - s.pos).Magnitude < bestD then
+						bestD = (pp.Position - s.pos).Magnitude
+						tgt = pp.Position
+					end
+				end
+			end
 		end
 		if tgt and s.ready then
 			local d = tgt - camera.CFrame.Position

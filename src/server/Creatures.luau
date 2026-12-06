@@ -60,6 +60,10 @@ end
 -- Returns model and the root's height above the ground when standing.
 local function build(kind: string, override: any?): (Model, number)
 	local def = override or Config.Creature(kind)
+	-- bosses reuse a regular creature's look, scaled up
+	if def and def.base then
+		kind = def.base
+	end
 	if def and def.flies then
 		local m = PigeonModel.build({ breed = "street" })
 		if kind == "crow" then
@@ -94,6 +98,9 @@ local function build(kind: string, override: any?): (Model, number)
 		end
 		P(m, Vector3.new(0.3, 0.3, 0.3), CFrame.new(0, 1.15, -2.75), Color3.fromRGB(240, 150, 160), M.SmoothPlastic, "sphere")
 		P(m, Vector3.new(3.2, 0.2, 0.2), CFrame.new(0, 0.6, 2.9) * CFrame.Angles(0, math.pi / 2, 0.15), Color3.fromRGB(230, 160, 170), M.SmoothPlastic, "cyl")
+		if def and def.scale and def.scale ~= 1 then
+			m:ScaleTo(def.scale)
+		end
 		return m, 0
 	elseif kind == "raccoon" then
 		local g = Color3.fromRGB(120, 116, 112)
@@ -109,6 +116,9 @@ local function build(kind: string, override: any?): (Model, number)
 		for i = 0, 4 do
 			P(m, Vector3.new(0.9, 0.9, 0.7), CFrame.new(0, 1.9 + i * 0.25, 2.4 + i * 0.55), i % 2 == 0 and Color3.fromRGB(40, 38, 36) or Color3.fromRGB(170, 164, 158), M.Fabric, "sphere")
 		end
+		if def and def.scale and def.scale ~= 1 then
+			m:ScaleTo(def.scale)
+		end
 		return m, 0
 	else -- goose
 		local w = Color3.fromRGB(246, 246, 242)
@@ -121,6 +131,9 @@ local function build(kind: string, override: any?): (Model, number)
 			P(m, Vector3.new(0.25, 0.25, 0.25), CFrame.new(s * 0.55, 6.3, -2.4), Color3.fromRGB(20, 20, 20), M.SmoothPlastic, "sphere")
 			P(m, Vector3.new(1.6, 0.25, 0.25), CFrame.new(s * 0.6, 0.8, 0.3) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(245, 140, 40), M.SmoothPlastic, "cyl")
 			P(m, Vector3.new(0.9, 0.15, 1.1), CFrame.new(s * 0.6, 0.05, -0.1), Color3.fromRGB(245, 140, 40), M.SmoothPlastic)
+		end
+		if def and def.scale and def.scale ~= 1 then
+			m:ScaleTo(def.scale)
 		end
 		return m, 0
 	end
@@ -244,7 +257,7 @@ local function addWild(kind: string, home: Vector3, override: any?): Wild
 		onDefeat = nil,
 		restUntil = 0,
 	}
-	w.fill = hpBar(m, kind, def.flies and 4 * (def.scale or 1) or 8)
+	w.fill = hpBar(m, kind, if def.flies then 4 * (def.scale or 1) else 8 * (def.scale or 1))
 	m:PivotTo(CFrame.new(w.pos))
 	m.Parent = wildFolder
 	table.insert(wilds, w)
@@ -255,11 +268,13 @@ local function damage(w: Wild, player: Player, amount: number)
 	if not w.alive then
 		return
 	end
+	amount = math.floor(amount * PS.talentMult(player, "power") + 0.5)
 	if w.restUntil > os.clock() then
 		amount = math.floor(amount * Config.Combat.RestDamageMult)
 	end
 	w.hp = math.max(0, w.hp - amount)
 	w.dmg[player] = (w.dmg[player] or 0) + amount
+	PS.addXP(player, amount * Config.XP.perDamage)
 	w.target = w.target or player
 	if w.fill then
 		w.fill.Size = UDim2.fromScale(w.hp / w.def.hp, 1)
@@ -273,12 +288,16 @@ local function damage(w: Wild, player: Player, amount: number)
 	w.model.Parent = nil
 	Net.say("DEFEATED!", w.pos + Vector3.new(0, 6, 0), Color3.fromRGB(120, 230, 140))
 	if w.boss then
+		-- helpers ranked by damage dealt, highest first
 		local helpers = {}
 		for p in w.dmg do
 			if p.Parent then
 				table.insert(helpers, p)
 			end
 		end
+		table.sort(helpers, function(a, b)
+			return (w.dmg[a] or 0) > (w.dmg[b] or 0)
+		end)
 		w.model:Destroy()
 		local i = table.find(wilds, w)
 		if i then
@@ -291,6 +310,7 @@ local function damage(w: Wild, player: Player, amount: number)
 	end
 	for p, d in w.dmg do
 		if p.Parent and d >= w.def.hp * Config.GuardShare then
+			PS.addXP(p, Config.XP.creatureKill)
 			PS.addCoins(p, w.def.reward)
 			Net.toast(p, "tDefeated", "c_" .. w.def.key, Config.Short(w.def.reward))
 			if PS.unlockGuard(p, w.def.key) then
@@ -551,10 +571,41 @@ end
 local boss: Wild? = nil
 function Creatures.spawnBoss(hp: number, onDefeat: (helpers: { Player }) -> ())
 	Creatures.despawnBoss()
-	local def = { key = "bosshawk", hp = hp, speed = 40, range = 11, cd = 1.1, flies = true, scale = 4, reward = 0, aggro = 140, leash = 320 }
+	local def = { key = "bosshawk", base = "hawk", hp = hp, speed = 40, range = 11, cd = 1.1, flies = true, scale = 4, reward = 0, aggro = 140, leash = 320 }
 	local w = addWild("bosshawk", Vector3.new(0, 150, 0), def)
 	w.onDefeat = onDefeat
 	boss = w
+end
+
+-- World bosses (see BossService): any def with base / scale / hp, removed with Creatures.remove.
+function Creatures.spawnWorldBoss(def: any, home: Vector3, onDefeat: (helpers: { Player }) -> ()): any
+	local w = addWild(def.key, home, def)
+	w.onDefeat = onDefeat
+	return w
+end
+
+-- Live damage ranking for a boss: sorted { {p, d} }.
+function Creatures.ranking(w: any): { { p: Player, d: number } }
+	local out = {}
+	for p, d in w.dmg do
+		if p.Parent then
+			table.insert(out, { p = p, d = d })
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.d > b.d
+	end)
+	return out
+end
+
+function Creatures.remove(w: any)
+	local i = table.find(wilds, w)
+	if i then
+		table.remove(wilds, i)
+	end
+	if w.model then
+		w.model:Destroy()
+	end
 end
 
 function Creatures.despawnBoss()

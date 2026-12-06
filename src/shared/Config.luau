@@ -51,8 +51,11 @@ Config.Breeds = {
 	-- event-only breeds (never in normal spawns)
 	dove = { rarity = 4, body = Color3.fromRGB(252, 252, 250), neck = Color3.fromRGB(245, 245, 240), fan = true, event = true },
 	storm = { rarity = 5, body = Color3.fromRGB(70, 82, 104), neck = Color3.fromRGB(90, 220, 255), crest = true, glow = true, glowColor = Color3.fromRGB(90, 220, 255), event = true },
+	-- world-boss egg exclusives
+	cyber = { rarity = 5, body = Color3.fromRGB(150, 158, 170), neck = Color3.fromRGB(60, 230, 255), glow = true, glowColor = Color3.fromRGB(60, 230, 255), metal = true, event = true },
+	phoenix = { rarity = 6, body = Color3.fromRGB(230, 90, 40), neck = Color3.fromRGB(255, 210, 70), crest = true, fan = true, glow = true, glowColor = Color3.fromRGB(255, 140, 40), event = true },
 }
-Config.BreedOrder = { "street", "rock", "homer", "tumbler", "fantail", "jacobin", "pouter", "crowned", "golden", "royal", "cosmic", "dove", "storm" }
+Config.BreedOrder = { "street", "rock", "homer", "tumbler", "fantail", "jacobin", "pouter", "crowned", "golden", "royal", "cosmic", "dove", "storm", "cyber", "phoenix" }
 
 -- Mutations multiply income. chance = base chance per spawn (luck multiplies it).
 Config.Mutations = {
@@ -176,6 +179,51 @@ Config.Creatures = {
 	{ key = "hawk", hp = 600, speed = 44, range = 9, cd = 1.0, guardRange = 16, guardCd = 0.9, flies = true, scale = 2.4, reward = 5000 },
 }
 Config.CreatureRespawn = 90
+
+-- World bosses: rare, long-interval, server-wide fights. Defeating one drops eggs that players
+-- grab by holding E (an attack interrupts the grab). Eggs hatch at your coop.
+-- base = model to scale up, eggMin/eggMax = rarity range of the chick, special = exclusive breed + chance.
+Config.WorldBosses = {
+	{ key = "ratking", tier = 3, weight = 50, base = "rat", scale = 3.5, flies = false, hpPer = 450, speed = 18, range = 9, cd = 1.4, reward = 1500, eggMin = 2, eggMax = 4 },
+	{ key = "goosezilla", tier = 4, weight = 30, base = "goose", scale = 3, flies = false, hpPer = 800, speed = 20, range = 12, cd = 1.2, reward = 4000, eggMin = 3, eggMax = 5 },
+	{ key = "thunderhawk", tier = 5, weight = 15, base = "hawk", scale = 4.5, flies = true, hpPer = 1400, speed = 38, range = 12, cd = 1.1, reward = 12000, eggMin = 4, eggMax = 5, special = "cyber", specialChance = 0.25 },
+	{ key = "kaijugull", tier = 6, weight = 5, base = "seagull", scale = 6.5, flies = true, hpPer = 2400, speed = 36, range = 15, cd = 1.0, reward = 40000, eggMin = 4, eggMax = 6, special = "phoenix", specialChance = 0.2 },
+}
+Config.WorldBossFirst = 600 -- seconds after the server starts
+Config.WorldBossGap = { 900, 1500 }
+Config.WorldBossWarning = 45
+Config.WorldBossLife = 300 -- leaves if not defeated in time
+Config.BossEggLife = 120
+Config.GrabTime = 2.5 -- seconds holding E to grab a boss egg
+
+-- Levels and talents: XP from fighting, hunting, hatching, raids and bosses.
+Config.XP = { perDamage = 0.2, bug = 3, hatch = 25, raid = 60, boss = 200, creatureKill = 40 }
+function Config.XPNeed(level: number): number
+	return math.floor(100 * level ^ 1.4)
+end
+Config.Talents = {
+	{ key = "power", max = 10, per = 0.08 }, -- +8% damage on every attack
+	{ key = "wings", max = 10, per = 3 }, -- +3 max speed, -4% flap cost
+	{ key = "tough", max = 10, per = 0.06 }, -- lose 6% fewer coins when hit
+	{ key = "quick", max = 10, per = 0.06 }, -- dart regen and gust cooldown 6% faster
+	{ key = "greed", max = 10, per = 0.05 }, -- food is worth 5% more
+}
+
+function Config.Talent(key: string)
+	for _, t in Config.Talents do
+		if t.key == key then
+			return t
+		end
+	end
+	return nil
+end
+
+-- Competition. Boss damage ranking: #1 (MVP) gets a guaranteed top-rarity egg straight to their feet,
+-- top 3 get bonus coins. The richest coop owner wears the Bounty crown: anyone may hit them, and
+-- whoever knocks them out claims the bounty. Flying in someone's wake is faster (chase / race).
+Config.BossRankBonus = { 1.0, 0.5, 0.25 } -- extra share of the boss reward for ranks 1..3
+Config.Bounty = { min = 500, pct = 0.1, minPlayers = 2, refresh = 20 }
+Config.Draft = { range = 16, cone = 0.8, speed = 1.2, stamina = 12 }
 
 -- Rotating server events
 Config.Events = {
@@ -411,6 +459,46 @@ S.en = {
 	tSoaked = "Your %s got Soaked in the storm! (x2.5)",
 	combo = "COMBO x%d",
 	tKO = "You got knocked out! Back to your coop",
+	b_cyber = "Cyber Pigeon",
+	b_phoenix = "Phoenix Pigeon",
+	c_ratking = "Rat King",
+	c_goosezilla = "Goosezilla",
+	c_thunderhawk = "Thunder Hawk",
+	c_kaijugull = "Kaiju Gull",
+	bossWarn = "WORLD BOSS incoming: %s · %ds",
+	bossActive = "WORLD BOSS: %s · %s left",
+	bossEggs = "The %s dropped eggs! Hold E to grab one",
+	bossGone = "The %s flew off...",
+	tBossReward = "You helped defeat the %s! +%s coins",
+	pGrab = "Hold to grab egg",
+	tGrabbed = "You grabbed a %s egg! Fly it home to hatch",
+	tGrabCut = "Grab interrupted!",
+	tEggHatch = "Your boss egg hatched: %s!",
+	eggTier = "%s egg",
+	btnTalents = "Talents",
+	talTitle = "Level %d",
+	talBody = "Earn XP by fighting, hunting bugs, hatching eggs, raids and world bosses. Each level gives 1 talent point.",
+	talPoints = "%d points to spend",
+	tal_power = "Power",
+	tal_power_d = "+8% damage on every attack",
+	tal_wings = "Wings",
+	tal_wings_d = "+3 top speed, flapping costs 4% less",
+	tal_tough = "Tough",
+	tal_tough_d = "Lose 6% fewer coins when hit",
+	tal_quick = "Quick",
+	tal_quick_d = "Darts recharge and gust cools down 6% faster",
+	tal_greed = "Greedy",
+	tal_greed_d = "Food is worth 5% more",
+	tLevelUp = "Level up! Lv %d · +1 talent point",
+	draft = "DRAFTING!",
+	tMVP = "MVP! You dealt the most damage to the %s · a rare egg is yours",
+	tRank = "Boss damage rank #%d · +%s bonus coins",
+	bossRank = "Damage #%d · %s",
+	tBountyOn = "You're the richest pigeon: you wear the BOUNTY crown. Anyone can hit you now!",
+	tBountyNew = "%s now wears the BOUNTY crown · knock them out for coins",
+	tBountyClaim = "%s claimed the bounty on %s! +%s",
+	bounty = "BOUNTY",
+	lvShort = "Lv %d",
 	btnStyle = "Style",
 	styleTitle = "Your look",
 	styleSkins = "Feathers (unlocked by your Index)",
@@ -595,6 +683,46 @@ S.zh = {
 	tSoaked = "你的 %s 在暴風雨中濕透了！（x2.5）",
 	combo = "連擊 x%d",
 	tKO = "你被打昏了！回到鴿舍重生",
+	b_cyber = "機械鴿",
+	b_phoenix = "鳳凰鴿",
+	c_ratking = "巨鼠王",
+	c_goosezilla = "哥吉拉鵝",
+	c_thunderhawk = "雷鷹",
+	c_kaijugull = "怪獸海鷗",
+	bossWarn = "世界 BOSS 即將出現：%s · %d 秒",
+	bossActive = "世界 BOSS：%s · 剩 %s",
+	bossEggs = "%s 掉蛋了！長按 E 搶一顆",
+	bossGone = "%s 飛走了⋯⋯",
+	tBossReward = "你幫忙打倒了 %s！+%s 金幣",
+	pGrab = "長按搶蛋",
+	tGrabbed = "你搶到一顆 %s 蛋！帶回鴿舍孵化",
+	tGrabCut = "搶蛋被打斷了！",
+	tEggHatch = "BOSS 蛋孵出來了：%s！",
+	eggTier = "%s蛋",
+	btnTalents = "天賦",
+	talTitle = "等級 %d",
+	talBody = "戰鬥、抓蟲、孵蛋、掃蕩和世界 BOSS 都能獲得經驗值。每升 1 級得到 1 點天賦。",
+	talPoints = "可用點數 %d",
+	tal_power = "力量",
+	tal_power_d = "所有攻擊傷害 +8%",
+	tal_wings = "翅膀",
+	tal_wings_d = "最高速度 +3，拍翅體力 -4%",
+	tal_tough = "韌性",
+	tal_tough_d = "被打中少掉 6% 金幣",
+	tal_quick = "敏捷",
+	tal_quick_d = "羽毛鏢回復、風壓冷卻快 6%",
+	tal_greed = "貪吃",
+	tal_greed_d = "食物價值 +5%",
+	tLevelUp = "升級！Lv %d · +1 天賦點",
+	draft = "跟飛加速！",
+	tMVP = "MVP！你對 %s 造成最多傷害 · 稀有蛋直接給你",
+	tRank = "BOSS 傷害第 %d 名 · 額外 +%s 金幣",
+	bossRank = "傷害第 %d 名 · %s",
+	tBountyOn = "你是全服最有錢的鴿子：頭上戴著懸賞皇冠，任何人都能打你！",
+	tBountyNew = "%s 戴上了懸賞皇冠 · 把他打昏就能拿金幣",
+	tBountyClaim = "%s 領走了 %s 的懸賞！+%s",
+	bounty = "懸賞",
+	lvShort = "Lv %d",
 	btnStyle = "造型",
 	styleTitle = "你的造型",
 	styleSkins = "羽色（圖鑑收集到的才能用）",

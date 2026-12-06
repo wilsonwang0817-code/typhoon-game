@@ -41,6 +41,7 @@ Flight.say = nil :: ((string, Vector3, Color3?) -> ())?
 Flight.puff = nil :: ((Vector3, number) -> ())?
 Flight.toast = nil :: ((string) -> ())?
 Flight.onInteract = nil :: (() -> ())?
+Flight.onInteractUp = nil :: (() -> ())?
 Flight.audio = nil :: any
 local shakeAmt = 0
 function Flight.shake(amount: number)
@@ -287,6 +288,25 @@ local function updateReticle()
 	end
 end
 
+-- Drafting: flying in another pigeon's wake (behind it, inside a cone) is faster and restores stamina.
+Flight.drafting = false
+local draftSayAt = 0
+local function inWake(myPos: Vector3): boolean
+	local D = Config.Draft
+	for _, p in Players:GetPlayers() do
+		local ch = p ~= player and p.Character
+		local r = ch and ch.PrimaryPart
+		if r then
+			local d = myPos - r.Position
+			local look = r.CFrame.LookVector
+			if d.Magnitude < D.range and d.Magnitude > 2 and look:Dot(d.Unit) < -D.cone then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function step(dt: number)
 	if not root or not root.Parent or not drivePos or not driveRot then
 		return
@@ -300,10 +320,23 @@ local function step(dt: number)
 	local tx, tz = moveInput()
 	local turn = -tx
 	local ctrl = st.stun > 0 and 0.35 or 1
-	local cost = F.FlapCost * (1 - 0.1 * attr("Up_wing"))
+	local wingsLv = attr("Tal_wings")
+	local cost = F.FlapCost * (1 - 0.1 * attr("Up_wing")) * (1 - 0.04 * wingsLv)
 	local slow = F.CarrySlow ^ attr("CarryCount")
-	local maxSpeed = (F.MaxSpeed + 6 * attr("Up_speed")) * slow
-	local diveMax = (F.DiveMax + 6 * attr("Up_speed")) * slow
+	local tal = Config.Talent("wings")
+	local bonus = 6 * attr("Up_speed") + (if tal then tal.per else 0) * wingsLv
+	Flight.drafting = st.mode == "air" and inWake(st.pos)
+	local draft = if Flight.drafting then Config.Draft.speed else 1
+	local maxSpeed = (F.MaxSpeed + bonus) * slow * draft
+	local diveMax = (F.DiveMax + bonus) * slow * draft
+	if Flight.drafting then
+		st.sta = math.min(100, st.sta + Config.Draft.stamina * dt)
+		st.speed = math.min(st.speed + 10 * dt, maxSpeed)
+		if os.clock() > draftSayAt and Flight.say then
+			draftSayAt = os.clock() + 4
+			Flight.say(Config.T("draft"), st.pos + Vector3.new(0, 3, 0), Color3.fromRGB(160, 230, 255))
+		end
+	end
 	local wantFlap = (flapPressed or (flapHeld and st.flapT <= 0)) and st.stun <= 0
 	flapPressed = false
 	st.dive = diveHeld and st.stun <= 0 and st.mode == "air"
@@ -488,6 +521,12 @@ function Flight.action(name: string, down: boolean)
 		flapHeld = down
 	elseif name == "dive" then
 		diveHeld = down
+	elseif name == "grab" then
+		if down and Flight.onInteract then
+			Flight.onInteract()
+		elseif not down and Flight.onInteractUp then
+			Flight.onInteractUp()
+		end
 	elseif not down then
 		return
 	elseif name == "drop" then
@@ -498,10 +537,6 @@ function Flight.action(name: string, down: boolean)
 		dart()
 	elseif name == "gust" then
 		gust()
-	elseif name == "grab" then
-		if Flight.onInteract then
-			Flight.onInteract()
-		end
 	elseif name == "coo" then
 		local cooRemote = Remotes:WaitForChild("Coo") :: RemoteEvent
 		cooRemote:FireServer()

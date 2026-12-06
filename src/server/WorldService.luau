@@ -749,9 +749,11 @@ function WorldService.consume(player: Player, m: Model)
 		combos[player] = c
 	end
 	local mult = 1 + Config.ComboStep * math.min(c.n - 1, Config.ComboMax)
-	local v = math.floor(foodValue(player, kind :: string) * mult)
+	local v = math.floor(foodValue(player, kind :: string) * mult * PS.talentMult(player, "greed"))
 	if kind == "coin" then
 		v = if typeof(coinValue) == "number" then coinValue else 1
+	elseif Config.Bugs[kind] or kind == "goldbeetle" then
+		PS.addXP(player, Config.XP.bug)
 	end
 	player:SetAttribute("Combo", c.n)
 	player:SetAttribute("ComboAt", workspace:GetServerTimeNow())
