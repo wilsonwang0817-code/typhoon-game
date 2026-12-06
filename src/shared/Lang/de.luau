@@ -552,6 +552,6 @@ return {
 	bombsEmpty = "Keine Abwürfe mehr, warte aufs Nachladen",
 	bombs = "Abwürfe",
 	buyCoins = "Mehr Münzen (Robux)",
-	tNoPlot = "Alle 8 Taubenschläge sind belegt. Dein Schlag ist gespeichert, du wirst auf einen anderen Server gebracht...",
+	tNoPlot = "Alle Taubenschläge sind belegt. Dein Schlag ist gespeichert, du wirst auf einen anderen Server gebracht...",
 	tLoadFail = "Speicherstand konnte nicht geladen werden (Roblox-Server ausgelastet). Diese Runde wird nicht gespeichert, bitte später neu beitreten",
 }

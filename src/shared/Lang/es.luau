@@ -553,6 +553,6 @@ return {
 	bombsEmpty = "Sin bombardeos, espera a que se recarguen",
 	bombs = "Bombas",
 	buyCoins = "Más monedas (Robux)",
-	tNoPlot = "Los 8 palomares están ocupados. Tu palomar está guardado, te llevamos a otro servidor...",
+	tNoPlot = "Todos los palomares están ocupados. Tu palomar está guardado, te llevamos a otro servidor...",
 	tLoadFail = "No se pudo cargar tu partida (servidores de Roblox ocupados). Esta sesión no se guardará, vuelve a entrar más tarde",
 }

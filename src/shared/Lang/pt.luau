@@ -553,6 +553,6 @@ return {
 	bombsEmpty = "Sem bombardeios, espere recarregar",
 	bombs = "Bombas",
 	buyCoins = "Mais moedas (Robux)",
-	tNoPlot = "Os 8 pombais estão ocupados. Seu pombal está salvo, levando você a outro servidor...",
+	tNoPlot = "Todos os pombais estão ocupados. Seu pombal está salvo, levando você a outro servidor...",
 	tLoadFail = "Não foi possível carregar seu progresso (servidores do Roblox ocupados). Esta sessão não será salva, entre de novo mais tarde",
 }

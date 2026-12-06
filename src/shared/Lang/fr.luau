@@ -553,6 +553,6 @@ return {
 	bombsEmpty = "Plus de largages, attends la recharge",
 	bombs = "Largages",
 	buyCoins = "Plus de pièces (Robux)",
-	tNoPlot = "Les 8 pigeonniers sont pris. Ton pigeonnier est sauvegardé, on t'envoie sur un autre serveur...",
+	tNoPlot = "Tous les pigeonniers sont pris. Ton pigeonnier est sauvegardé, on t'envoie sur un autre serveur...",
 	tLoadFail = "Impossible de charger ta sauvegarde (serveurs Roblox occupés). Cette session ne sera pas sauvegardée, reviens plus tard",
 }

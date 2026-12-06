@@ -2,7 +2,7 @@
 
 一款搞笑的 Roblox 多人鴿子遊戲。每個玩家都是一隻鴿子，在美式城市裡招募野鴿，帶回自己的屋頂鴿舍賺錢，也能偷別人的鴿子；PEST CONTROL 掃蕩時，全伺服器要合作打破鳥籠，把被抓走的鴿子救回來。
 
-> 狀態：v1.9.2 原型。介面會依 Roblox 語言設定自動切換英文或繁體中文。
+> 狀態：v1.9.3 原型。介面會依 Roblox 語言設定自動切換英文或繁體中文。
 
 ## 玩法循環
 
@@ -393,3 +393,7 @@ rojo build default.project.json -o build/PigeonEmpire.rbxl
 - Creator Dashboard → 你的遊戲 → Monetization → Passes／Developer Products → 每個商品編輯 → 上傳圖示。這張圖也會出現在 Roblox 的購買視窗
 - 上傳後遊戲內商店會自動讀取（GetProductInfo 的 IconImageAssetId），沒上傳時顯示內建的漸層縮圖
 - 圖示裡的 emoji 是 Noto Color Emoji（SIL OFL 授權，可商用）
+
+## 上架設定（v1.9.3）
+- 伺服器人數上限設 **12**（鴿舍數量，`Layout.PLOTS`）
+- 儲值暫停：`Config.StoreEnabled = false`；要開放時改成 true、填好 `Products.luau` 的 id 再發布

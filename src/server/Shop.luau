@@ -276,7 +276,7 @@ local function onBuy(player: Player, key: any)
 		return
 	end
 	local it = itemByKey(key)
-	if not it then
+	if not it or not Config.StoreEnabled then
 		return
 	end
 	if it.id == 0 then

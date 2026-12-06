@@ -247,6 +247,7 @@ function HUD.start(Flight, Interact, audio)
 	local coinPlus = new("TextButton", { Size = UDim2.fromOffset(30, 30), BackgroundColor3 = GREEN, Text = "+", Font = Enum.Font.GothamBlack, TextSize = 22, TextColor3 = PAPER, LayoutOrder = 4 }, coinPill)
 	corner(coinPlus, 15)
 	stroke(coinPlus)
+	coinPlus.Visible = Config.StoreEnabled
 	coinPlus.Activated:Connect(function()
 		if HUD.openStore then
 			HUD.openStore("coins")
@@ -368,6 +369,7 @@ function HUD.start(Flight, Interact, audio)
 	bUp.LayoutOrder = 1
 	local bStore = button(menuBar, Config.T("btnStore"), Color3.fromRGB(140, 230, 150), 90)
 	bStore.LayoutOrder = 2
+	bStore.Visible = Config.StoreEnabled
 	local bGift = button(menu, Config.T("btnGift"), Color3.fromRGB(255, 170, 200), 150)
 	bGift.LayoutOrder = 5
 	local bGuards = button(menu, Config.T("btnGuards"), Color3.fromRGB(255, 196, 140), 150)
@@ -536,6 +538,7 @@ function HUD.start(Flight, Interact, audio)
 		openModal(Config.T("upTitle"), nil, function(area)
 			local bc = button(area, "💰 " .. Config.T("buyCoins"), Color3.fromRGB(140, 230, 150), 260)
 			bc.LayoutOrder = 0
+			bc.Visible = Config.StoreEnabled
 			bc.ZIndex = 23
 			bc.Activated:Connect(function()
 				if HUD.openStore then
@@ -665,6 +668,9 @@ function HUD.start(Flight, Interact, audio)
 	end
 	local storeTab = "featured"
 	local function openStore(tab: string?)
+		if not Config.StoreEnabled then
+			return
+		end
 		storeTab = tab or storeTab
 		local buttons: { [string]: TextButton } = {}
 		local items = {}
@@ -939,6 +945,9 @@ function HUD.start(Flight, Interact, audio)
 	local offerKey = ""
 	local offerAt: { [string]: number } = { _any = os.clock() + 120 }
 	local function offer(key: string, bodyKey: string)
+		if not Config.StoreEnabled then
+			return
+		end
 		local it = nil
 		for _, x in Config.Store do
 			if x.key == key then

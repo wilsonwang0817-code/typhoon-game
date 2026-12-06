@@ -34,6 +34,11 @@ Layout.PLOTS = {
 	Vector3.new(-134, 0, 134),
 	Vector3.new(134, 0, -134),
 	Vector3.new(-134, 0, -134),
+	-- 9-12: the free lots on the four blocks next to the park (server size 12)
+	Vector3.new(134, 0, 26),
+	Vector3.new(26, 0, -134),
+	Vector3.new(-186, 0, 26),
+	Vector3.new(26, 0, 186),
 }
 Layout.PLOT_ZONE = 22
 

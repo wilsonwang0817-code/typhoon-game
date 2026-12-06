@@ -165,6 +165,8 @@ end
 -- Store. Create the items in Creator Dashboard (Monetization) and paste their IDs here.
 -- An ID of 0 shows the button as "coming soon".
 -- (IDs now live in Shared/Products.luau)
+-- Robux store switch: false hides every Robux button, store, offer card and egg draw in the game
+Config.StoreEnabled = false
 Config.Store = require(script.Parent:WaitForChild("Products"))
 Config.LuckMinutes = 15
 -- What each Robux item does (see server/Shop.luau)
@@ -347,7 +349,7 @@ function Config.EggInfo(key: string)
 	return Config.CreatureEggs[key] or Config.SpecialEggs[key]
 end
 
-Config.Version = "1.9.2"
+Config.Version = "1.9.3"
 -- Signature skill (V / phone "Skill" button) depends on the rarity of the pigeon you wear (Style menu).
 -- Rarer pigeons also fly a little faster (+SkillSpeedPer max speed per tier above Common).
 Config.SkillByTier = { "magnet", "magnet", "dash", "fan", "shield", "quake", "meteor", "meteor", "vortex", "vortex", "blink", "blink" }
@@ -1056,7 +1058,7 @@ S.en = {
 	tStolenFrom = "%s is stealing your %s!",
 	tStole = "You stole a %s! Fly home fast",
 	tDropped = "You dropped the pigeon!",
-	tNoPlot = "All 8 coops are taken here. Your coop is safe in your save, moving you to another server...",
+	tNoPlot = "All coops are taken here. Your coop is safe in your save, moving you to another server...",
 	tLoadFail = "Couldn't load your save (Roblox servers busy). This session won't be saved, please rejoin later",
 	tSold = "Sold for %s coins",
 	tUpgraded = "Upgraded!",
@@ -1612,7 +1614,7 @@ S.zh = {
 	tStolenFrom = "%s 正在偷你的 %s！",
 	tStole = "你偷到一隻 %s！快飛回家",
 	tDropped = "鴿子被弄掉了！",
-	tNoPlot = "這個伺服器的 8 座鴿舍都滿了。你的鴿舍資料安全保存著，正在把你移到其他伺服器…",
+	tNoPlot = "這個伺服器的鴿舍都滿了。你的鴿舍資料安全保存著，正在把你移到其他伺服器…",
 	tLoadFail = "讀不到你的存檔（Roblox 伺服器忙碌），這次遊玩不會存檔，請稍後重新加入",
 	tSold = "賣了 %s 金幣",
 	tUpgraded = "升級成功！",
