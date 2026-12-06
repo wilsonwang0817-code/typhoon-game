@@ -1,0 +1,45 @@
+{
+  "name": "FatPigeon",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "Remotes": {
+        "$className": "Folder",
+        "Ate": { "$className": "RemoteEvent" },
+        "Toast": { "$className": "RemoteEvent" }
+      }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/client" }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Technology": "Future",
+        "Brightness": 2.4,
+        "ClockTime": 14.5,
+        "Ambient": [0.4, 0.42, 0.46],
+        "OutdoorAmbient": [0.55, 0.57, 0.62],
+        "GlobalShadows": true,
+        "ShadowSoftness": 0.3
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": { "Density": 0.28, "Offset": 0.15, "Haze": 1.2, "Glare": 0.2, "Color": [0.8, 0.88, 0.96], "Decay": [0.6, 0.68, 0.8] }
+      },
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.5, "Size": 24, "Threshold": 1.5 } },
+      "Grade": { "$className": "ColorCorrectionEffect", "$properties": { "Saturation": 0.15, "Contrast": 0.06 } }
+    },
+    "Players": {
+      "$properties": { "CharacterAutoLoads": false }
+    },
+    "Workspace": {
+      "$properties": { "Gravity": 196.2 }
+    }
+  }
+}
