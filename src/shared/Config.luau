@@ -474,7 +474,12 @@ end
 -- When your coins hit zero you're knocked out and respawn at your coop.
 Config.HitLossPct = 0.04
 Config.HitLossMin = 10
-Config.HitMult = { car = 1.5, creature = 1.5, guard = 1, cat = 1, peck = 0.75, splat = 0.5 }
+Config.HitMult = { car = 1.5, creature = 1.5, guard = 1, cat = 1, peck = 1.25, dart = 1.25, dive = 1.5, gust = 1, splat = 0.75 }
+-- Bosses take a straight percentage of your coins (no minimum, so they can't knock you out).
+Config.BossHitPct = 0.08
+-- Hit by another player: what you carry (recruited pigeons, grabbed eggs) drops as loot anyone can
+-- hold E to grab for LootLife seconds; stolen goods still fly back to their owner.
+Config.LootLife = 60
 Config.CoinLifetime = 30
 Config.ComboWindow = 3.5 -- seconds between pickups to keep a combo
 Config.ComboStep = 0.1 -- +10% per combo step
@@ -782,6 +787,8 @@ S.en = {
 	bossGone = "The %s flew off...",
 	tBossReward = "You helped defeat the %s! +%s coins",
 	pGrab = "Hold to grab egg",
+	pGrabBird = "Hold to grab pigeon",
+	tLootDrop = "%s got hit and dropped their loot! Hold E to grab it",
 	tGrabbed = "You grabbed a %s egg! Fly it home to hatch",
 	tGrabCut = "Grab interrupted!",
 	tEggHatch = "Your boss egg hatched: %s!",
@@ -1146,6 +1153,8 @@ S.zh = {
 	bossGone = "%s 飛走了⋯⋯",
 	tBossReward = "你幫忙打倒了 %s！+%s 金幣",
 	pGrab = "長按搶蛋",
+	pGrabBird = "長按搶鴿子",
+	tLootDrop = "%s 被打中，東西掉了！長按 E 搶",
 	tGrabbed = "你搶到一顆 %s 蛋！帶回鴿舍孵化",
 	tGrabCut = "搶蛋被打斷了！",
 	tEggHatch = "BOSS 蛋孵出來了：%s！",

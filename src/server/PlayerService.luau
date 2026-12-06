@@ -512,20 +512,24 @@ function PlayerService.pickUpEgg(player: Player, bossKey: string, best: boolean?
 end
 
 -- Drop everything the player carries: stolen birds go home if possible, others become wild again.
-function PlayerService.dropCarried(player: Player)
+-- byPlayer: knocked loose by another player, so recruited pigeons drop as grabbable loot.
+function PlayerService.dropCarried(player: Player, byPlayer: boolean?)
 	local s = state[player]
 	if not s or #s.carry == 0 then
 		return
 	end
 	local root = PlayerService.getRoot(player)
 	local pos = root and root.Position or Layout.NEST
-	for _, c in s.carry do
+	local loot = false
+	for i, c in s.carry do
 		c.model:Destroy()
 		local home = false
+		local spot = pos + Vector3.new(math.cos(i * 2.1) * 4, 0, math.sin(i * 2.1) * 4)
 		if c.egg then
 			local back = c.origin ~= nil and deps.Vault ~= nil and deps.Vault.giveBack(c.origin, c.egg, c.best)
 			if not back and deps.Boss then
-				deps.Boss.dropEgg(c.egg, pos)
+				deps.Boss.dropEgg(c.egg, spot)
+				loot = true
 			end
 			home = true
 		elseif c.origin then
@@ -535,8 +539,20 @@ function PlayerService.dropCarried(player: Player)
 				home = true
 			end
 		end
+		if not home and byPlayer and deps.Boss then
+			deps.Boss.dropBird(c.rec, spot)
+			loot = true
+			home = true
+		end
 		if not home and deps.Wild then
 			deps.Wild.spawnAt(c.rec, pos)
+		end
+	end
+	if loot and byPlayer then
+		for _, p in Players:GetPlayers() do
+			if p ~= player then
+				Net.toast(p, "tLootDrop", player.DisplayName)
+			end
 		end
 	end
 	table.clear(s.carry)
@@ -685,7 +701,7 @@ function PlayerService.hit(player: Player, kind: string, dir: Vector3?, attacker
 		PlayerService.track(attacker, "hitPlayer", 1)
 	end
 	Net.hit(player, kind, dir)
-	PlayerService.dropCarried(player)
+	PlayerService.dropCarried(player, attacker ~= nil)
 	-- coins are your health: lose some (scattered on the ground), knocked out at zero
 	local root = PlayerService.getRoot(player)
 	local coins = attrN(player, "Coins", 0)
@@ -693,7 +709,11 @@ function PlayerService.hit(player: Player, kind: string, dir: Vector3?, attacker
 	if coins > 0 then
 		local tough = Config.Talent("tough")
 		local soften = math.max(0.3, 1 - (if tough then tough.per else 0) * attrN(player, "Tal_tough", 0))
-		loss = math.min(coins, math.max(Config.HitLossMin, math.floor(coins * Config.HitLossPct * (Config.HitMult[kind] or 1) * soften)))
+		if kind == "boss" then
+			loss = math.floor(coins * Config.BossHitPct * soften)
+		else
+			loss = math.min(coins, math.max(Config.HitLossMin, math.floor(coins * Config.HitLossPct * (Config.HitMult[kind] or 1) * soften)))
+		end
 		PlayerService.addCoins(player, -loss)
 		if root then
 			Net.say("-$" .. Config.Short(loss), root.Position + Vector3.new(0, 4.5, 0), Color3.fromRGB(255, 90, 80))
@@ -707,7 +727,7 @@ function PlayerService.hit(player: Player, kind: string, dir: Vector3?, attacker
 	if bountyKO and attacker then
 		claimBounty(player, attacker)
 	end
-	if coins - loss <= 0 or bountyKO then
+	if (coins - loss <= 0 and kind ~= "boss") or bountyKO then
 		s.invUntil = os.clock() + 3
 		Net.toast(player, "tKO")
 		local plot = PlayerService.plotOf(player)

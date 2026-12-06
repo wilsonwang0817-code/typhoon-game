@@ -84,13 +84,14 @@ local function describe(t: Instance): (string, Color3)
 		return Config.T("pPeck"), Color3.fromRGB(255, 204, 26)
 	end
 	if t.Name == "BossEgg" then
+		local label = if t:GetAttribute("Kind") == "bird" then Config.T("pGrabBird") else Config.T("pGrab")
 		local g = player:GetAttribute("GrabUntil")
 		if typeof(g) == "number" and g > workspace:GetServerTimeNow() then
 			local pct = 1 - (g - workspace:GetServerTimeNow()) / Config.GrabTime
 			local bars = math.clamp(math.floor(pct * 10 + 0.5), 0, 10)
-			return Config.T("pGrab") .. " " .. string.rep("■", bars) .. string.rep("□", 10 - bars), Color3.fromRGB(255, 200, 90)
+			return label .. " " .. string.rep("■", bars) .. string.rep("□", 10 - bars), Color3.fromRGB(255, 200, 90)
 		end
-		return Config.T("pGrab"), Color3.fromRGB(255, 230, 140)
+		return label, Color3.fromRGB(255, 230, 140)
 	end
 	if t.Name == "Vault" then
 		local function n(k: string): number

@@ -456,7 +456,7 @@ local function stepWild(w: Wild, dt: number, roots: { [Player]: BasePart })
 		if not resting and d < def.range and now >= w.atkAt then
 			w.atkAt = now + def.cd
 			local dir = Vector3.new(tr.Position.X - w.pos.X, 0, tr.Position.Z - w.pos.Z)
-			PS.hit(w.target, "creature", if dir.Magnitude > 0.1 then dir.Unit else nil)
+			PS.hit(w.target, if w.boss then "boss" else "creature", if dir.Magnitude > 0.1 then dir.Unit else nil)
 			Net.say(SOUND[def.key] or "!", w.pos + Vector3.new(0, 5, 0), Color3.fromRGB(255, 120, 90))
 			if def.flies then
 				-- flyers wear themselves out: they drop low and pant for a few seconds

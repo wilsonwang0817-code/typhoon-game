@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(script.Parent:WaitForChild("Net"))
+local PigeonModel = require(Shared:WaitForChild("PigeonModel"))
 
 local BossService = {}
 
@@ -120,6 +121,44 @@ function BossService.dropEgg(bossKey: string, pos: Vector3)
 	spawnEgg(bossKey, if hit then hit.Position else Vector3.new(pos.X, Layout.CURB, pos.Z))
 end
 
+-- A pigeon knocked loose by a player hit: anyone can hold E to grab it (free) for a while.
+function BossService.dropBird(rec: { b: string, m: string }, pos: Vector3)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { eggFolder, World.foodFolder() }
+	local hit = workspace:Raycast(pos + Vector3.new(0, 3, 0), Vector3.new(0, -500, 0), params)
+	local ground = if hit then hit.Position else Vector3.new(pos.X, Layout.CURB, pos.Z)
+	local m = PigeonModel.build({ breed = rec.b, mutation = rec.m })
+	m.Name = "BossEgg"
+	m:SetAttribute("Kind", "bird")
+	m:SetAttribute("B", rec.b)
+	m:SetAttribute("M", rec.m)
+	local root = m.PrimaryPart :: BasePart
+	root.Anchored = true
+	local lift = 1.6 * (tonumber(m:GetAttribute("Scale")) or 1)
+	m:PivotTo(CFrame.new(ground + Vector3.new(0, lift, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+	local breed = Config.Breeds[rec.b]
+	local color = Config.Rarities[breed and breed.rarity or 1].color
+	local beam = Instance.new("Part")
+	beam.Name = "LootBeam"
+	beam.Anchored = true
+	beam.CanCollide = false
+	beam.CanQuery = false
+	beam.CastShadow = false
+	beam.Material = Enum.Material.Neon
+	beam.Color = color
+	beam.Transparency = 0.5
+	beam.Size = Vector3.new(1, 60, 1)
+	beam.CFrame = CFrame.new(ground + Vector3.new(0, 31, 0))
+	beam.Parent = m
+	m.Parent = eggFolder
+	task.delay(Config.LootLife, function()
+		if m.Parent then
+			m:Destroy()
+		end
+	end)
+end
+
 ------------------------------------------------------------------ grabbing
 function BossService.interrupt(player: Player)
 	if grabs[player] then
@@ -163,8 +202,13 @@ local function stepGrabs()
 			grabs[player] = nil
 			player:SetAttribute("GrabUntil", 0)
 			local boss = egg:GetAttribute("Boss")
+			local kind = egg:GetAttribute("Kind")
+			local b, mu = egg:GetAttribute("B"), egg:GetAttribute("M")
 			egg:Destroy()
-			if typeof(boss) == "string" then
+			if kind == "bird" and typeof(b) == "string" then
+				PS.pickUp(player, { b = b, m = if typeof(mu) == "string" then mu else "" }, nil)
+				PS.say(player, "MINE!", Color3.fromRGB(255, 220, 90))
+			elseif typeof(boss) == "string" then
 				PS.pickUpEgg(player, boss)
 				PS.track(player, "grab", 1)
 				Net.toast(player, "tGrabbed", "c_" .. boss)
