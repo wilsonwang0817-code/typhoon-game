@@ -162,6 +162,54 @@ local function pigeonView(parent: Instance, rec: { b: string, m: string }, known
 	return vf
 end
 
+-- shiny 3D egg for the Robux egg draws: gold (premium), chrome blue (rare). Returns the egg part to animate.
+local EGG_LOOK = {
+	premium = { c = Color3.fromRGB(255, 196, 40), band = Color3.fromRGB(255, 90, 160), glow = Color3.fromRGB(255, 220, 90) },
+	premium10 = { c = Color3.fromRGB(255, 196, 40), band = Color3.fromRGB(140, 90, 255), glow = Color3.fromRGB(255, 160, 255) },
+	rare = { c = Color3.fromRGB(110, 190, 255), band = Color3.fromRGB(255, 255, 255), glow = Color3.fromRGB(140, 220, 255) },
+}
+local function eggView(parent: Instance, kind: string, props: { [string]: any }): (ViewportFrame, Model)
+	local look = EGG_LOOK[kind] or EGG_LOOK.premium
+	local vf = new("ViewportFrame", props, parent)
+	vf.BackgroundTransparency = 1
+	vf.Ambient = Color3.fromRGB(200, 190, 160)
+	vf.LightColor = Color3.fromRGB(255, 250, 230)
+	vf.LightDirection = Vector3.new(-1, -1.2, -0.8)
+	local m = Instance.new("Model")
+	local function part(size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material): Part
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.Size = size
+		p.CFrame = cf
+		p.Color = color
+		p.Material = mat
+		p.Reflectance = if mat == Enum.Material.Foil then 0.25 else 0
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+		p.Parent = m
+		return p
+	end
+	local egg = part(Vector3.new(3, 3.9, 3), CFrame.new(), look.c, Enum.Material.Foil)
+	m.PrimaryPart = egg
+	-- a jewelled band and a few gems
+	part(Vector3.new(3.06, 0.5, 3.06), CFrame.new(0, -0.1, 0), look.band, Enum.Material.Neon)
+	for i = 0, 4 do
+		local a = i / 5 * math.pi * 2
+		part(Vector3.new(0.45, 0.45, 0.45), CFrame.new(math.cos(a) * 1.25, 0.9, math.sin(a) * 1.25), look.band, Enum.Material.Neon)
+	end
+	part(Vector3.new(0.9, 0.9, 0.9), CFrame.new(-0.6, 1.1, -1.1), Color3.new(1, 1, 1), Enum.Material.Neon).Transparency = 0.5
+	m.Parent = vf
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 30
+	cam.CFrame = CFrame.lookAt(Vector3.new(0, 1.2, -10.5), Vector3.new(0, 0, 0))
+	cam.Parent = vf
+	vf.CurrentCamera = cam
+	return vf, m
+end
+HUD.eggView = eggView
+HUD.EGG_LOOK = EGG_LOOK
+
 function HUD.start(Flight, Interact, audio)
 	Audio = audio
 	local gui = new("ScreenGui", { Name = "PigeonHUD", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
@@ -195,6 +243,15 @@ function HUD.start(Flight, Interact, audio)
 	stroke(coinIcon)
 	local coinText = text(coinPill, { Font = Enum.Font.FredokaOne, TextSize = 28, LayoutOrder = 2 })
 	local incomeText = text(coinPill, { TextSize = 16, TextColor3 = GREEN, LayoutOrder = 3 })
+	-- "+" next to the coins: buy coins with Robux
+	local coinPlus = new("TextButton", { Size = UDim2.fromOffset(30, 30), BackgroundColor3 = GREEN, Text = "+", Font = Enum.Font.GothamBlack, TextSize = 22, TextColor3 = PAPER, LayoutOrder = 4 }, coinPill)
+	corner(coinPlus, 15)
+	stroke(coinPlus)
+	coinPlus.Activated:Connect(function()
+		if HUD.openStore then
+			HUD.openStore("coins")
+		end
+	end)
 	local pillScale = new("UIScale", {}, coinPill)
 	local lastCoins = -1
 	local function coinPop(delta: number)
@@ -477,6 +534,14 @@ function HUD.start(Flight, Interact, audio)
 			end
 		end
 		openModal(Config.T("upTitle"), nil, function(area)
+			local bc = button(area, "💰 " .. Config.T("buyCoins"), Color3.fromRGB(140, 230, 150), 260)
+			bc.LayoutOrder = 0
+			bc.ZIndex = 23
+			bc.Activated:Connect(function()
+				if HUD.openStore then
+					HUD.openStore("coins")
+				end
+			end)
 			for i, u in Config.Upgrades do
 				local _, b = row(area, i, Config.T("up_" .. u.key), Config.T("up_" .. u.key .. "_d"))
 				buttons[u.key] = b
@@ -524,7 +589,7 @@ function HUD.start(Flight, Interact, audio)
 	end
 	-- store thumbnails: if you uploaded an icon for the product/pass in Creator Dashboard it is used,
 	-- otherwise a drawn tile (gradient + pigeon or emoji + ribbon) so the store never looks empty
-	local ART: { [string]: { e: string, a: Color3, b: Color3, bird: string?, mut: string?, rib: string? } } = {
+	local ART: { [string]: { e: string, a: Color3, b: Color3, bird: string?, mut: string?, rib: string?, egg: string? } } = {
 		vip = { e = "👑", a = Color3.fromRGB(255, 214, 70), b = Color3.fromRGB(255, 120, 40), bird = "royal", mut = "gold", rib = "ribBest" },
 		bag = { e = "🎒", a = Color3.fromRGB(120, 200, 255), b = Color3.fromRGB(60, 110, 230) },
 		vaultPlus = { e = "🥚", a = Color3.fromRGB(255, 240, 190), b = Color3.fromRGB(240, 170, 60) },
@@ -532,9 +597,9 @@ function HUD.start(Flight, Interact, audio)
 		hatchSpeed = { e = "🔥", a = Color3.fromRGB(255, 180, 90), b = Color3.fromRGB(230, 70, 50) },
 		trail = { e = "🌈", a = Color3.fromRGB(255, 120, 200), b = Color3.fromRGB(110, 140, 255), bird = "disco", mut = "rainbow" },
 		starter = { e = "🎁", a = Color3.fromRGB(255, 230, 120), b = Color3.fromRGB(255, 110, 140), bird = "golden", rib = "ribDeal" },
-		eggRare = { e = "🥚", a = Color3.fromRGB(140, 220, 255), b = Color3.fromRGB(80, 120, 255) },
-		premiumEgg = { e = "🥚", a = Color3.fromRGB(230, 150, 255), b = Color3.fromRGB(120, 50, 220), bird = "cosmic", rib = "ribHot" },
-		premiumEgg10 = { e = "🥚", a = Color3.fromRGB(255, 120, 220), b = Color3.fromRGB(90, 30, 180), bird = "galaxy", mut = "galaxy", rib = "ribBest" },
+		eggRare = { e = "✨", a = Color3.fromRGB(140, 220, 255), b = Color3.fromRGB(40, 70, 200), egg = "rare" },
+		premiumEgg = { e = "✨", a = Color3.fromRGB(200, 120, 255), b = Color3.fromRGB(70, 20, 150), egg = "premium", rib = "ribHot" },
+		premiumEgg10 = { e = "x10", a = Color3.fromRGB(255, 110, 210), b = Color3.fromRGB(60, 10, 130), egg = "premium10", rib = "ribBest" },
 		luck = { e = "🍀", a = Color3.fromRGB(150, 255, 150), b = Color3.fromRGB(30, 160, 80) },
 		instantHatch = { e = "⚡", a = Color3.fromRGB(255, 250, 140), b = Color3.fromRGB(255, 170, 30) },
 		lockRepair = { e = "🔧", a = Color3.fromRGB(210, 220, 230), b = Color3.fromRGB(110, 120, 140) },
@@ -558,7 +623,10 @@ function HUD.start(Flight, Interact, audio)
 		-- soft shine
 		local shine = new("Frame", { Size = UDim2.new(1.4, 0, 0.45, 0), Position = UDim2.new(-0.2, 0, -0.1, 0), Rotation = -12, BackgroundColor3 = PAPER, BackgroundTransparency = 0.82, ZIndex = z, BorderSizePixel = 0 }, tile)
 		local _ = shine
-		if art.bird then
+		if art.egg then
+			eggView(tile, art.egg, { Size = UDim2.fromScale(1, 1), ZIndex = z + 1 })
+			text(tile, { Text = art.e, Font = Enum.Font.GothamBlack, TextSize = math.floor(size * 0.26), TextColor3 = PAPER, TextStrokeTransparency = 0.2, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, -2), ZIndex = z + 2 })
+		elseif art.bird then
 			pigeonView(tile, { b = art.bird, m = art.mut or "" }, true, { Size = UDim2.fromScale(1, 1), ZIndex = z + 1 })
 			text(tile, { Text = art.e, TextSize = math.floor(size * 0.32), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -2, 1, -2), ZIndex = z + 2 })
 		else
@@ -688,6 +756,8 @@ function HUD.start(Flight, Interact, audio)
 		refresh()
 	end
 
+	HUD.openStore = openStore
+
 	-- egg draw reveal: the egg wobbles, cracks, then the pigeon(s) appear with rarity colours + odds
 	local gachaRemote = Remotes:WaitForChild("Gacha") :: RemoteEvent
 	gachaRemote.OnClientEvent:Connect(function(which: string, results: { { b: string, m: string } })
@@ -700,18 +770,29 @@ function HUD.start(Flight, Interact, audio)
 		openModal(Config.T("gachaTitle"), Config.GachaOddsText(which), function(area)
 			local stage = new("Frame", { Size = UDim2.new(1, 0, 0, 230), BackgroundColor3 = rc:Lerp(Color3.new(0, 0, 0), 0.65), LayoutOrder = 1, ZIndex = 22 }, area)
 			corner(stage, 12)
-			local egg = text(stage, { Text = "🥚", TextSize = 110, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 24 })
+			local look = EGG_LOOK[which] or EGG_LOOK.premium
+			-- glow disc behind the egg
+			local glow = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(190, 190), BackgroundColor3 = look.glow, BackgroundTransparency = 0.55, ZIndex = 23 }, stage)
+			new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, glow)
+			local egg, eggModel = eggView(stage, which, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(200, 220), ZIndex = 24 })
+			for i = 1, 6 do
+				local a = i / 6 * math.pi * 2
+				text(glow, { Text = "✨", TextSize = 22, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.cos(a) * 100, 0.5, math.sin(a) * 100), ZIndex = 25 })
+			end
 			if Audio then
 				Audio.play("coin", nil, 0.7)
 			end
 			task.spawn(function()
 				-- wobble harder and harder, then crack
 				for i = 1, 14 do
-					egg.Rotation = (if i % 2 == 0 then 1 else -1) * (6 + i * 2)
-					egg.TextSize = 110 + i * 2
+					local tilt = math.rad((if i % 2 == 0 then 1 else -1) * (6 + i * 2))
+					eggModel:PivotTo(CFrame.Angles(0, i * 0.5, tilt))
+					glow.Size = UDim2.fromOffset(190 + i * 8, 190 + i * 8)
+					glow.Rotation = i * 8
 					task.wait(0.09)
 				end
 				egg.Visible = false
+				glow.Visible = false
 				if Audio then
 					Audio.play(if best >= 7 then "win" else "coin", nil, 1)
 				end
@@ -1338,6 +1419,7 @@ function HUD.start(Flight, Interact, audio)
 	local grabBtn: TextButton? = nil
 	local gustBtn: TextButton? = nil
 	local skillBtn: TextButton? = nil
+	local dropBtn: TextButton? = nil
 	if touchUI then
 		toast.AnchorPoint = Vector2.new(0.5, 0.5)
 		toast.Position = UDim2.new(0.5, 0, 0.6, 0)
@@ -1425,6 +1507,8 @@ function HUD.start(Flight, Interact, audio)
 			end
 			if name == "skill" then
 				skillBtn = b
+			elseif name == "drop" then
+				dropBtn = b
 			end
 			if name == "dart" then
 				dartBtn = b
@@ -1461,6 +1545,13 @@ function HUD.start(Flight, Interact, audio)
 		end
 		if gustBtn then
 			gustBtn.Text = if gustLeft > 0 then tostring(gustLeft) else Config.T("btnGust")
+		end
+		local bombsN = math.floor(num("Bombs"))
+		local bombMax = math.max(1, math.floor(num("BombMax")))
+		atkText.Text ..= "   " .. Config.T("bombs") .. " " .. bombsN .. "/" .. bombMax
+		if dropBtn then
+			dropBtn.Text = Config.T("btnDrop") .. "\n" .. bombsN .. "/" .. bombMax
+			dropBtn.BackgroundTransparency = if bombsN > 0 then 0.1 else 0.55
 		end
 		local skKey = Flight.skillKey()
 		local skLeft = math.max(0, math.ceil(num("SkillReadyAt") - t))

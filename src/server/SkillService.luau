@@ -54,49 +54,49 @@ local function hitHostiles(player: Player, pos: Vector3, radius: number)
 	end
 end
 
-local RUN: { [string]: (Player, BasePart, any) -> () } = {
-	magnet = function(player, root, def)
+local RUN: { [string]: (Player, BasePart, any, Color3?) -> () } = {
+	magnet = function(player, root, def, fx)
 		World.vacuum(player, root.Position, def.radius)
-		ring(root.Position, def.radius, Color3.fromRGB(255, 220, 120))
+		ring(root.Position, def.radius, fx or Color3.fromRGB(255, 220, 120))
 	end,
-	fan = function(player, root, def)
+	fan = function(player, root, def, fx)
 		local look = root.CFrame.LookVector
 		for i = 1, def.darts do
 			local a = (i - (def.darts + 1) / 2) * def.spread / def.darts * 2
-			Combat.spawnDart(player, (CFrame.Angles(0, a, 0) * look).Unit, Color3.fromRGB(180, 140, 255))
+			Combat.spawnDart(player, (CFrame.Angles(0, a, 0) * look).Unit, fx or Color3.fromRGB(180, 140, 255))
 		end
 	end,
-	shield = function(player, root, def)
+	shield = function(player, root, def, fx)
 		PS.setInvulnerable(player, def.time)
 		player:SetAttribute("SkillShieldUntil", workspace:GetServerTimeNow() + def.time)
 		Net.say("SHIELD!", root.Position + Vector3.new(0, 4, 0), Color3.fromRGB(255, 220, 90))
 	end,
-	quake = function(player, root, def)
+	quake = function(player, root, def, fx)
 		Creatures.damageRadius(player, root.Position, def.radius, def.damage)
 		hitHostiles(player, root.Position, def.radius)
-		ring(root.Position, def.radius, Color3.fromRGB(150, 230, 255))
+		ring(root.Position, def.radius, fx or Color3.fromRGB(150, 230, 255))
 	end,
-	meteor = function(player, root, def)
+	meteor = function(player, root, def, fx)
 		Creatures.damageRadius(player, root.Position, def.radius, def.damage)
 		hitHostiles(player, root.Position, def.radius)
 		PS.damageVault(player, root.Position, def.radius * 0.5, def.damage)
-		ring(root.Position, def.radius, Color3.fromRGB(255, 120, 40))
+		ring(root.Position, def.radius, fx or Color3.fromRGB(255, 120, 40))
 		Net.say("BOOM!", root.Position + Vector3.new(0, 5, 0), Color3.fromRGB(255, 140, 40))
 	end,
-	vortex = function(player, root, def)
+	vortex = function(player, root, def, fx)
 		local center = root.Position
 		task.spawn(function()
 			for _ = 1, def.ticks do
 				Creatures.damageRadius(player, center, def.radius, def.damage)
 				hitHostiles(player, center, def.radius)
-				ring(center, def.radius, Color3.fromRGB(140, 60, 255))
+				ring(center, def.radius, fx or Color3.fromRGB(140, 60, 255))
 				task.wait(0.8)
 			end
 		end)
 	end,
 	dash = function() end,
-	blink = function(_, root)
-		Net.say("*glitch*", root.Position + Vector3.new(0, 3, 0), Color3.fromRGB(60, 255, 140))
+	blink = function(_, root, _def, fx)
+		Net.say("*glitch*", root.Position + Vector3.new(0, 3, 0), fx or Color3.fromRGB(60, 255, 140))
 	end,
 }
 
@@ -106,14 +106,25 @@ local function onSkill(player: Player)
 		return
 	end
 	local key = SkillService.skillOf(player)
-	local def = Config.Skills[key]
+	-- Skill Training upgrade: shorter cooldown, more damage, bigger area, new effect colour
+	local lv = PS.attrN(player, "Up_skill", 0)
+	local base = Config.Skills[key]
+	local def = table.clone(base)
+	def.cd = base.cd * (1 - Config.SkillUp.cd * lv)
+	if base.damage then
+		def.damage = base.damage * (1 + Config.SkillUp.dmg * lv)
+	end
+	if base.radius then
+		def.radius = base.radius * (1 + Config.SkillUp.radius * lv)
+	end
+	local fx = if lv > 0 then Config.SkillFx[math.min(lv, #Config.SkillFx)] else nil
 	local t = os.clock()
 	if t < (readyAt[player] or 0) - 0.3 then
 		return
 	end
 	readyAt[player] = t + def.cd
 	player:SetAttribute("SkillReadyAt", workspace:GetServerTimeNow() + def.cd)
-	RUN[key](player, root, def)
+	RUN[key](player, root, def, fx)
 end
 
 function SkillService.start(playerService: any, deps: any)

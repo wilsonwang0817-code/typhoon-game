@@ -544,4 +544,13 @@ return {
 	ribDeal = "超值",
 	ribHot = "热卖",
 	bumper = "防撞模式！",
+	up_bombs = "鸟屎袋",
+	up_bombs_d = "空投弹药 +1 发",
+	up_bombDmg = "超级鸟屎",
+	up_bombDmg_d = "空投伤害 +25%",
+	up_skill = "技能修炼",
+	up_skill_d = "招牌技能：冷却更短、伤害更高、范围更大，特效换新颜色",
+	bombsEmpty = "空投用完了，等补充",
+	bombs = "空投",
+	buyCoins = "用 Robux 买面包币",
 }

@@ -545,4 +545,13 @@ return {
 	ribDeal = "OFERTA",
 	ribHot = "POPULAR",
 	bumper = "Modo para-choque!",
+	up_bombs = "Bolsa de cocô",
+	up_bombs_d = "+1 carga de bombardeio",
+	up_bombDmg = "Mega cocô",
+	up_bombDmg_d = "Bombardeios causam 25% a mais",
+	up_skill = "Treinar habilidade",
+	up_skill_d = "Habilidade especial: menos espera, mais dano, mais área e nova cor",
+	bombsEmpty = "Sem bombardeios, espere recarregar",
+	bombs = "Bombas",
+	buyCoins = "Mais moedas (Robux)",
 }

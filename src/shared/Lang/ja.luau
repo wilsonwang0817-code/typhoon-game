@@ -544,4 +544,13 @@ return {
 	ribDeal = "お買い得",
 	ribHot = "人気",
 	bumper = "バンパーモード！",
+	up_bombs = "フンぶくろ",
+	up_bombs_d = "空爆の弾数 +1",
+	up_bombDmg = "メガフン",
+	up_bombDmg_d = "空爆ダメージ +25%",
+	up_skill = "スキル修行",
+	up_skill_d = "必殺スキル：クールダウン短縮・ダメージと範囲アップ・エフェクトの色が変わる",
+	bombsEmpty = "空爆切れ、補充を待とう",
+	bombs = "空爆",
+	buyCoins = "コインを買う（Robux）",
 }

@@ -544,4 +544,13 @@ return {
 	ribDeal = "ANGEBOT",
 	ribHot = "BELIEBT",
 	bumper = "Stoßstangen-Modus!",
+	up_bombs = "Kackbeutel",
+	up_bombs_d = "+1 Abwurf-Ladung",
+	up_bombDmg = "Mega-Kacke",
+	up_bombDmg_d = "Abwürfe treffen 25 % stärker",
+	up_skill = "Fähigkeitstraining",
+	up_skill_d = "Spezialfähigkeit: kürzere Abklingzeit, mehr Schaden, größerer Bereich, neue Farbe",
+	bombsEmpty = "Keine Abwürfe mehr, warte aufs Nachladen",
+	bombs = "Abwürfe",
+	buyCoins = "Mehr Münzen (Robux)",
 }

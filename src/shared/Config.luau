@@ -134,6 +134,20 @@ Config.Upgrades = {
 	{ key = "carry", max = 2, base = 600, growth = 8 },
 	{ key = "beak", max = 5, base = 150, growth = 2.8 },
 	{ key = "lock", max = 6, base = 250, growth = 2.6 }, -- egg vault lock HP
+	{ key = "bombs", max = 6, base = 160, growth = 2.5 }, -- +1 air-drop charge each
+	{ key = "bombDmg", max = 5, base = 220, growth = 2.7 }, -- stronger air drops
+	{ key = "skill", max = 5, base = 450, growth = 3 }, -- signature skill: power, cooldown and effect colour
+}
+-- Air drops now use charges that refill over time (they were too strong as an unlimited spam).
+Config.Bomb = { base = 3, per = 1, regen = 4, dmgPer = 0.25 }
+-- Skill upgrade: per level -6% cooldown, +15% damage, +6% radius; effect colour changes per level
+Config.SkillUp = { cd = 0.06, dmg = 0.15, radius = 0.06 }
+Config.SkillFx = {
+	Color3.fromRGB(120, 230, 255),
+	Color3.fromRGB(120, 255, 150),
+	Color3.fromRGB(200, 110, 255),
+	Color3.fromRGB(255, 200, 40),
+	Color3.fromRGB(255, 60, 120),
 }
 Config.BaseSlots = 6
 Config.MaxSlots = 12
@@ -218,10 +232,10 @@ Config.PeckDamage = 10
 Config.PeckPerLevel = 5 -- per "beak" upgrade level
 Config.PeckRange = 8
 Config.PeckCooldown = 0.45
-Config.DropDamage = 15
-Config.DropHoming = 26 -- air drops curve toward targets within this many studs
+Config.DropDamage = 12
+Config.DropHoming = 18 -- air drops curve toward targets within this many studs
 Config.DropRepeat = 0.35 -- hold the drop key to keep dropping
-Config.DropHitRadius = 6
+Config.DropHitRadius = 4.5
 Config.Combat = {
 	DartCharges = 3,
 	DartRegen = 1.5, -- seconds per charge
@@ -333,7 +347,7 @@ function Config.EggInfo(key: string)
 	return Config.CreatureEggs[key] or Config.SpecialEggs[key]
 end
 
-Config.Version = "1.9.1"
+Config.Version = "1.9.2"
 -- Signature skill (V / phone "Skill" button) depends on the rarity of the pigeon you wear (Style menu).
 -- Rarer pigeons also fly a little faster (+SkillSpeedPer max speed per tier above Common).
 Config.SkillByTier = { "magnet", "magnet", "dash", "fan", "shield", "quake", "meteor", "meteor", "vortex", "vortex", "blink", "blink" }
@@ -1001,6 +1015,15 @@ S.en = {
 	ribDeal = "DEAL",
 	ribHot = "HOT",
 	bumper = "Bumper mode!",
+	up_bombs = "Poop Pouch",
+	up_bombs_d = "+1 air-drop charge",
+	up_bombDmg = "Mega Poop",
+	up_bombDmg_d = "Air drops hit 25% harder",
+	up_skill = "Skill Training",
+	up_skill_d = "Signature skill: shorter cooldown, more damage, bigger area and a new effect colour",
+	bombsEmpty = "Out of air drops, wait for a refill",
+	bombs = "Drops",
+	buyCoins = "Get more coins (Robux)",
 	btnUpgrades = "Upgrades",
 	btnStore = "Store",
 	close = "Close",
@@ -1547,6 +1570,15 @@ S.zh = {
 	ribDeal = "超值",
 	ribHot = "熱賣",
 	bumper = "防撞模式！",
+	up_bombs = "鳥屎袋",
+	up_bombs_d = "空投彈藥 +1 發",
+	up_bombDmg = "超級鳥屎",
+	up_bombDmg_d = "空投傷害 +25%",
+	up_skill = "技能修練",
+	up_skill_d = "招牌技能：冷卻更短、傷害更高、範圍更大，特效換新顏色",
+	bombsEmpty = "空投用完了，等補充",
+	bombs = "空投",
+	buyCoins = "用 Robux 買金幣",
 	btnUpgrades = "升級",
 	btnStore = "商店",
 	close = "關閉",

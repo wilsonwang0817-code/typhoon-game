@@ -544,4 +544,13 @@ return {
 	ribDeal = "특가",
 	ribHot = "인기",
 	bumper = "범퍼 모드!",
+	up_bombs = "똥 주머니",
+	up_bombs_d = "공습 탄약 +1",
+	up_bombDmg = "메가 똥",
+	up_bombDmg_d = "공습 피해 +25%",
+	up_skill = "스킬 수련",
+	up_skill_d = "시그니처 스킬: 쿨다운 감소, 피해와 범위 증가, 이펙트 색 변경",
+	bombsEmpty = "공습 탄약이 없어요, 충전을 기다리세요",
+	bombs = "공습",
+	buyCoins = "코인 구매 (Robux)",
 }

@@ -93,6 +93,19 @@ local function sync(plot: number)
 			local mesh = Instance.new("SpecialMesh")
 			mesh.MeshType = Enum.MeshType.Sphere
 			mesh.Parent = p
+			if e.k == "premium" then
+				-- the Robux egg is solid gold and sparkles
+				p.Color = Color3.fromRGB(255, 196, 40)
+				p:SetAttribute("Gold", true)
+				local sp = Instance.new("Sparkles")
+				sp.SparkleColor = Color3.fromRGB(255, 230, 120)
+				sp.Parent = p
+				local light = Instance.new("PointLight")
+				light.Color = Color3.fromRGB(255, 210, 90)
+				light.Range = 8
+				light.Brightness = 1.5
+				light.Parent = p
+			end
 			p.Parent = m
 			e.part = p
 		end
@@ -100,7 +113,7 @@ local function sync(plot: number)
 		part.CFrame = CFrame.new(Layout.vaultEggPos(plot, i))
 		local ready = e.readyAt <= now()
 		part:SetAttribute("Ready", ready)
-		part.Material = if ready then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		part.Material = if part:GetAttribute("Gold") then (if ready then Enum.Material.Neon else Enum.Material.Foil) elseif ready then Enum.Material.Neon else Enum.Material.SmoothPlastic
 	end
 end
 

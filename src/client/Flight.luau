@@ -73,6 +73,7 @@ local peckReady = 0
 local wasDiving = false
 
 local camPos = Vector3.new(0, 20, 40)
+local camOff = Vector3.new(0, 8, 18)
 local look = Vector3.zero
 local gamepad = Vector2.zero
 local flapPressed, flapHeld, diveHeld = false, false, false
@@ -314,8 +315,16 @@ local function moveInput(): (number, number)
 	return math.clamp(x, -1, 1), math.clamp(z, -1, 1)
 end
 
+local emptySayAt = 0
 local function poop()
 	if not root then
+		return
+	end
+	if attr("Bombs") < 1 and player:GetAttribute("Bombs") ~= nil then
+		if os.clock() > emptySayAt then
+			emptySayAt = os.clock() + 2
+			say(Config.T("bombsEmpty"), Color3.fromRGB(255, 200, 120))
+		end
 		return
 	end
 	local v = fwd() * (st.mode == "air" and st.speed * 0.8 or 0) + Vector3.new(0, math.min(st.vy, 0) - 4, 0)
@@ -571,14 +580,24 @@ local function step(dt: number)
 		orbitPitch *= math.max(0, 1 - dt * 3)
 	end
 	local back = CFrame.Angles(0, orbitYaw, 0):VectorToWorldSpace(-f)
-	local want = st.pos + back * dist * math.cos(orbitPitch) + Vector3.new(0, (air and 7 or 6.5) + dist * math.sin(orbitPitch), 0)
-	local dir = want - st.pos
-	local hit = workspace:Spherecast(st.pos, 1, dir, castParams)
-	if hit then
-		want = st.pos + dir.Unit * math.max(2, hit.Distance - 0.5)
+	-- smooth the camera's OFFSET from the pigeon, not its world position: at high speed (dives, dash,
+	-- blink) a world-space lerp fell far behind and the pigeon vanished behind buildings / off screen
+	local wantOff = back * dist * math.cos(orbitPitch) + Vector3.new(0, (air and 7 or 6.5) + dist * math.sin(orbitPitch), 0)
+	camOff = camOff:Lerp(wantOff, math.min(1, dt * (air and 6 or 8)))
+	if (camPos - st.pos).Magnitude > 120 then
+		camOff = wantOff -- teleports / respawns: snap
 	end
-	camPos = camPos:Lerp(want, math.min(1, dt * (air and 5 or 7)))
-	look = look:Lerp(st.pos + f * 10 + Vector3.new(0, 2, 0), math.min(1, dt * 8))
+	-- keep a clear line from the pigeon to the camera (never let a wall hide it)
+	local dir = camOff
+	local hit = workspace:Spherecast(st.pos + Vector3.new(0, 1, 0), 1, dir, castParams)
+	if hit then
+		dir = dir.Unit * math.max(4, hit.Distance - 0.5) + Vector3.new(0, 2, 0)
+	end
+	camPos = st.pos + Vector3.new(0, 1, 0) + dir
+	look = look:Lerp(st.pos + f * 10 + Vector3.new(0, 2, 0), math.min(1, dt * 10))
+	if (look - st.pos).Magnitude > 30 then
+		look = st.pos + f * 10 + Vector3.new(0, 2, 0)
+	end
 	local cf2 = CFrame.lookAt(camPos, look)
 	if shakeAmt > 0.01 then
 		shakeAmt = math.max(0, shakeAmt - dt * 1.8)

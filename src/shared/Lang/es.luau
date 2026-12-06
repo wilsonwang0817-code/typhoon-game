@@ -545,4 +545,13 @@ return {
 	ribDeal = "OFERTA",
 	ribHot = "POPULAR",
 	bumper = "¡Modo parachoques!",
+	up_bombs = "Bolsa de caca",
+	up_bombs_d = "+1 carga de bombardeo",
+	up_bombDmg = "Mega caca",
+	up_bombDmg_d = "Los bombardeos pegan un 25% más",
+	up_skill = "Entrenar habilidad",
+	up_skill_d = "Habilidad especial: menos espera, más daño, más área y un nuevo color",
+	bombsEmpty = "Sin bombardeos, espera a que se recarguen",
+	bombs = "Bombas",
+	buyCoins = "Más monedas (Robux)",
 }

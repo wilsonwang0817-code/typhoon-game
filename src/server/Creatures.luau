@@ -402,10 +402,10 @@ function Creatures.list(): { any }
 	return wilds
 end
 
-function Creatures.dropHit(player: Player, pos: Vector3): boolean
+function Creatures.dropHit(player: Player, pos: Vector3, dmg: number?): boolean
 	for _, w in wilds do
 		if w.alive and (w.pos - pos).Magnitude < Config.DropHitRadius + (w.def.scale or 1.5) then
-			damage(w, player, Config.DropDamage)
+			damage(w, player, dmg or Config.DropDamage)
 			return true
 		end
 	end

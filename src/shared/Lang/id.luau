@@ -545,4 +545,13 @@ return {
 	ribDeal = "PROMO",
 	ribHot = "LARIS",
 	bumper = "Mode bumper!",
+	up_bombs = "Kantong Kotoran",
+	up_bombs_d = "+1 amunisi serangan udara",
+	up_bombDmg = "Kotoran Mega",
+	up_bombDmg_d = "Serangan udara 25% lebih kuat",
+	up_skill = "Latihan Skill",
+	up_skill_d = "Skill khas: cooldown lebih cepat, damage dan area lebih besar, warna efek baru",
+	bombsEmpty = "Amunisi habis, tunggu isi ulang",
+	bombs = "Bom",
+	buyCoins = "Beli koin (Robux)",
 }

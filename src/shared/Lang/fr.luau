@@ -545,4 +545,13 @@ return {
 	ribDeal = "PROMO",
 	ribHot = "TOP",
 	bumper = "Mode pare-chocs !",
+	up_bombs = "Sac à fientes",
+	up_bombs_d = "+1 charge de largage",
+	up_bombDmg = "Méga fiente",
+	up_bombDmg_d = "Les largages frappent 25 % plus fort",
+	up_skill = "Entraînement du pouvoir",
+	up_skill_d = "Pouvoir spécial : recharge plus courte, plus de dégâts, plus de zone et nouvelle couleur",
+	bombsEmpty = "Plus de largages, attends la recharge",
+	bombs = "Largages",
+	buyCoins = "Plus de pièces (Robux)",
 }

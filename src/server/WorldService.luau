@@ -13,6 +13,48 @@ local PS: any -- PlayerService, injected in start()
 local Raid: any
 local Creatures: any
 local dropCd: { [Player]: number } = {}
+-- air-drop charges: { n = charges left, at = when the next one refills }
+local bombs: { [Player]: { n: number, at: number } } = {}
+local function bombMax(player: Player): number
+	return Config.Bomb.base + Config.Bomb.per * PS.attrN(player, "Up_bombs", 0)
+end
+local function bombState(player: Player): { n: number, at: number }
+	local b = bombs[player]
+	local max = bombMax(player)
+	if not b then
+		b = { n = max, at = 0 }
+		bombs[player] = b
+	end
+	local t = os.clock()
+	while b.n < max and t >= b.at do
+		b.n += 1
+		b.at += Config.Bomb.regen
+	end
+	if b.n >= max then
+		b.n = max
+		b.at = t + Config.Bomb.regen
+	end
+	player:SetAttribute("Bombs", b.n)
+	player:SetAttribute("BombMax", max)
+	player:SetAttribute("BombNextAt", workspace:GetServerTimeNow() + math.max(0, b.at - t))
+	return b
+end
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		if PS then
+			for _, p in Players:GetPlayers() do
+				bombState(p)
+			end
+		end
+	end
+end)
+Players.PlayerRemoving:Connect(function(p)
+	bombs[p] = nil
+end)
+function WorldService.dropDamage(player: Player): number
+	return Config.DropDamage * (1 + Config.Bomb.dmgPer * PS.attrN(player, "Up_bombDmg", 0))
+end
 local suitPaid: { [string]: number } = {}
 local combos: { [Player]: { n: number, at: number } } = {}
 
@@ -476,6 +518,15 @@ local function onPoop(player: Player, vel: any)
 	if not root or (dropCd[player] or 0) > os.clock() then
 		return
 	end
+	local b = bombState(player)
+	if b.n <= 0 then
+		return
+	end
+	if b.n >= bombMax(player) then
+		b.at = os.clock() + Config.Bomb.regen
+	end
+	b.n -= 1
+	player:SetAttribute("Bombs", b.n)
 	dropCd[player] = os.clock() + Config.DropRepeat * 0.8
 	if vel.Magnitude > 90 then
 		vel = vel.Unit * 90
@@ -540,7 +591,7 @@ local function stepDrops(dt: number)
 				done = true
 			end
 		end
-		if Creatures and Creatures.dropHit(d.owner, from) then
+		if Creatures and Creatures.dropHit(d.owner, from, WorldService.dropDamage(d.owner)) then
 			done = true
 		end
 		local big = false
