@@ -540,4 +540,8 @@ return {
 	hk_v = "V",
 	hd_skill = "Spezialfähigkeit (hängt von der Seltenheit deiner getragenen Taube ab)",
 	skillTitle = "Spezialfähigkeit: %s",
+	ribBest = "BESTER WERT",
+	ribDeal = "ANGEBOT",
+	ribHot = "BELIEBT",
+	bumper = "Stoßstangen-Modus!",
 }

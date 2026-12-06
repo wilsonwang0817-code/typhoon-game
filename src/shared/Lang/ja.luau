@@ -540,4 +540,8 @@ return {
 	hk_v = "V",
 	hd_skill = "必殺スキル（スタイルで着ているハトのレア度で変わる）",
 	skillTitle = "必殺スキル：%s",
+	ribBest = "いちばんお得",
+	ribDeal = "お買い得",
+	ribHot = "人気",
+	bumper = "バンパーモード！",
 }

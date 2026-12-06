@@ -86,25 +86,27 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 	P(m, Vector3.new(S.X + 2, h, 1), at(0, h / 2, hz + 0.5), wallC, M.Brick)
 	P(m, Vector3.new(1, h, S.Z), at(-hx - 0.5, h / 2, 0), wallC, M.Brick)
 	P(m, Vector3.new(1, h, S.Z), at(hx + 0.5, h / 2, 0), wallC, M.Brick)
-	local door = 14
+	-- a wide, tall doorway so pigeons can fly in without scraping the frame
+	local door = 26
+	local doorH = 17
 	local side = (S.X - door) / 2
 	P(m, Vector3.new(side, h, 1), at(-(door / 2 + side / 2), h / 2, -hz - 0.5), def.color, M.SmoothPlastic)
 	P(m, Vector3.new(side, h, 1), at(door / 2 + side / 2, h / 2, -hz - 0.5), def.color, M.SmoothPlastic)
-	P(m, Vector3.new(door, h - 11, 1), at(0, 11 + (h - 11) / 2, -hz - 0.5), def.color, M.SmoothPlastic)
+	P(m, Vector3.new(door, h - doorH, 1), at(0, doorH + (h - doorH) / 2, -hz - 0.5), def.color, M.SmoothPlastic)
 	-- ceiling + lights
 	P(m, Vector3.new(S.X + 2, 1, S.Z + 2), at(0, h + 0.5, 0), wallC:Lerp(Color3.new(0, 0, 0), 0.2), M.Concrete)
-	for _, lx in { -10, 10 } do
-		for _, lz in { -8, 8 } do
+	for _, lx in { -13, 13 } do
+		for _, lz in { -11, 11 } do
 			local lamp = P(m, Vector3.new(4, 0.3, 4), at(lx, h - 0.2, lz), Color3.fromRGB(255, 250, 230), M.Neon)
 			local light = Instance.new("PointLight")
-			light.Range = 22
+			light.Range = 30
 			light.Brightness = 0.9
 			light.Shadows = false
 			light.Parent = lamp
 		end
 	end
 	-- awning + sign over the door
-	local aw = P(m, Vector3.new(door + 6, 0.4, 4), at(0, 11.6, -hz - 2.5), def.color, M.Fabric)
+	local aw = P(m, Vector3.new(door + 6, 0.4, 4), at(0, doorH + 0.6, -hz - 2.5), def.color, M.Fabric)
 	aw.CanCollide = false
 	local board = P(m, Vector3.new(S.X - 4, 4, 0.6), at(0, h - 2.2, -hz - 1.3), def.color, M.SmoothPlastic)
 	sign(board, Enum.NormalId.Front, NAMES[def.key] or string.upper(def.key), Color3.fromRGB(255, 255, 255), def.color)
@@ -118,16 +120,21 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 		end
 	end
 
+	-- the interior layout below was drawn for a 40x40 room; spread it to the real size
+	local kx, kz = S.X / 40, S.Z / 40
+	local function ai(x: number, y: number, z: number): CFrame
+		return at(x * kx, y, z * kz)
+	end
 	local function foodSpot(x: number, y: number, z: number)
-		local sp = P(m, Vector3.new(1, 0.2, 1), at(x, y, z), Color3.new(), M.SmoothPlastic)
+		local sp = P(m, Vector3.new(1, 0.2, 1), ai(x, y, z), Color3.new(), M.SmoothPlastic)
 		sp.Name = "FoodSpot"
 		sp.Transparency = 1
 		sp.CanCollide = false
 		sp.CanQuery = false
 	end
 	local function counter(x: number, z: number, w: number, d: number, col: Color3)
-		P(m, Vector3.new(w, 3.5, d), at(x, 1.75, z), col, M.Wood)
-		P(m, Vector3.new(w + 0.4, 0.3, d + 0.4), at(x, 3.65, z), Color3.fromRGB(235, 235, 230), M.Marble)
+		P(m, Vector3.new(w, 3.5, d), ai(x, 1.75, z), col, M.Wood)
+		P(m, Vector3.new(w + 0.4, 0.3, d + 0.4), ai(x, 3.65, z), Color3.fromRGB(235, 235, 230), M.Marble)
 	end
 	local function use(kind: string, x: number, z: number, build: (Model) -> ())
 		local um = Instance.new("Model")
@@ -138,19 +145,19 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 		build(um)
 		um.PrimaryPart = um:FindFirstChildWhichIsA("BasePart")
 		um.WorldPivot = CFrame.new()
-		um:PivotTo(at(x, 0, z))
+		um:PivotTo(ai(x, 0, z))
 		um.Parent = m
 		return um
 	end
 	local function laser(i: number, n: number)
 		local lz = -8 + (i - 1) * (16 / math.max(1, n - 1))
-		local l = P(m, Vector3.new(S.X - 1, 0.25, 0.25), at(0, 2.5, lz), Color3.fromRGB(255, 40, 40), M.Neon)
+		local l = P(m, Vector3.new(S.X - 1, 0.25, 0.25), ai(0, 2.5, lz), Color3.fromRGB(255, 40, 40), M.Neon)
 		l.Name = "Laser"
 		l.CanCollide = false
 		l.CanQuery = false
 		l.CastShadow = false
 		l:SetAttribute("Phase", i * 1.7)
-		l:SetAttribute("BaseZ", lz)
+		l:SetAttribute("BaseZ", lz * kz)
 	end
 
 	local k = def.key
@@ -160,16 +167,16 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 			foodSpot(x, 3.9, 12)
 		end
 		for _, tx in { -10, 10 } do
-			P(m, Vector3.new(6, 0.4, 6), at(tx, 3, -4), Color3.fromRGB(200, 60, 50), M.SmoothPlastic)
-			P(m, Vector3.new(0.6, 3, 0.6), at(tx, 1.5, -4), Color3.fromRGB(60, 60, 60), M.Metal)
+			P(m, Vector3.new(6, 0.4, 6), ai(tx, 3, -4), Color3.fromRGB(200, 60, 50), M.SmoothPlastic)
+			P(m, Vector3.new(0.6, 3, 0.6), ai(tx, 1.5, -4), Color3.fromRGB(60, 60, 60), M.Metal)
 			foodSpot(tx, 3.3, -4)
 		end
 		if k == "pizza" then
-			P(m, Vector3.new(8, 7, 4), at(-14, 3.5, 17), Color3.fromRGB(150, 70, 50), M.Brick)
+			P(m, Vector3.new(8, 7, 4), ai(-14, 3.5, 17), Color3.fromRGB(150, 70, 50), M.Brick)
 		end
 	elseif k == "mart" then
 		for _, sx in { -12, 0, 12 } do
-			P(m, Vector3.new(3, 6, 22), at(sx, 3, 4), Color3.fromRGB(230, 230, 230), M.Metal)
+			P(m, Vector3.new(3, 6, 22), ai(sx, 3, 4), Color3.fromRGB(230, 230, 230), M.Metal)
 			for z = -4, 12, 8 do
 				foodSpot(sx, 6.2, z)
 			end
@@ -177,17 +184,17 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 		foodSpot(-6, 0.3, -10)
 		foodSpot(6, 0.3, -10)
 	elseif k == "cinema" then
-		local screen = P(m, Vector3.new(34, 10, 0.4), at(0, 8, 19.3), Color3.fromRGB(240, 240, 255), M.Neon)
+		local screen = P(m, Vector3.new(34, 10, 0.4), ai(0, 8, 19.3), Color3.fromRGB(240, 240, 255), M.Neon)
 		screen.Name = "Screen"
 		for row = 0, 3 do
-			P(m, Vector3.new(30, 2, 2), at(0, 1 + row * 0.8, 6 - row * 5), Color3.fromRGB(150, 30, 40), M.Fabric)
+			P(m, Vector3.new(30, 2, 2), ai(0, 1 + row * 0.8, 6 - row * 5), Color3.fromRGB(150, 30, 40), M.Fabric)
 			foodSpot(-8 + row * 5, 2.2 + row * 0.8, 6 - row * 5)
 		end
 	elseif k == "subway" then
-		P(m, Vector3.new(S.X, 0.3, 10), at(0, 0.15, 14), Color3.fromRGB(60, 60, 66), M.Slate)
-		P(m, Vector3.new(S.X, 0.5, 0.6), at(0, 0.35, 8.7), Color3.fromRGB(240, 200, 40), M.SmoothPlastic)
+		P(m, Vector3.new(S.X, 0.3, 10), ai(0, 0.15, 14), Color3.fromRGB(60, 60, 66), M.Slate)
+		P(m, Vector3.new(S.X, 0.5, 0.6), ai(0, 0.35, 8.7), Color3.fromRGB(240, 200, 40), M.SmoothPlastic)
 		for x = -16, 16, 8 do
-			P(m, Vector3.new(1.4, h, 1.4), at(x, h / 2, 2), Color3.fromRGB(200, 200, 190), M.Concrete)
+			P(m, Vector3.new(1.4, h, 1.4), ai(x, h / 2, 2), Color3.fromRGB(200, 200, 190), M.Concrete)
 		end
 		for x = -15, 15, 6 do
 			foodSpot(x, 0.3, -6)
@@ -195,9 +202,9 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 		end
 	elseif k == "bank" then
 		counter(0, 8, 32, 3, Color3.fromRGB(90, 70, 50))
-		local vd = P(m, Vector3.new(10, 10, 1), at(0, 5, 19.2), Color3.fromRGB(150, 150, 160), M.DiamondPlate)
+		local vd = P(m, Vector3.new(10, 10, 1), ai(0, 5, 19.2), Color3.fromRGB(150, 150, 160), M.DiamondPlate)
 		vd.Name = "VaultDoor"
-		local pile = P(m, Vector3.new(6, 1, 6), at(0, 0.5, 15), Color3.fromRGB(255, 200, 50), M.Foil)
+		local pile = P(m, Vector3.new(6, 1, 6), ai(0, 0.5, 15), Color3.fromRGB(255, 200, 50), M.Foil)
 		pile.Name = "GoldPile"
 		for i = 1, def.lasers or 3 do
 			laser(i, def.lasers or 3)
@@ -205,9 +212,9 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 	elseif k == "museum" then
 		for _, px in { -14, 14 } do
 			for _, pz in { -6, 10 } do
-				P(m, Vector3.new(4, 4, 4), at(px, 2, pz), Color3.fromRGB(240, 238, 230), M.Marble)
+				P(m, Vector3.new(4, 4, 4), ai(px, 2, pz), Color3.fromRGB(240, 238, 230), M.Marble)
 				local exhibit = PigeonModel.build({ breed = "rock", noFX = true })
-				exhibit:PivotTo(at(px, 5.6, pz))
+				exhibit:PivotTo(ai(px, 5.6, pz))
 				for _, d in exhibit:GetDescendants() do
 					if d:IsA("BasePart") then
 						d.Anchored = true
@@ -218,9 +225,9 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 				exhibit.Parent = m
 			end
 		end
-		local ped = P(m, Vector3.new(5, 5, 5), at(0, 2.5, 14), Color3.fromRGB(240, 238, 230), M.Marble)
+		local ped = P(m, Vector3.new(5, 5, 5), ai(0, 2.5, 14), Color3.fromRGB(240, 238, 230), M.Marble)
 		ped.Name = "EggPedestal"
-		local glass = P(m, Vector3.new(6, 6, 6), at(0, 8, 14), Color3.fromRGB(200, 230, 255), M.Glass)
+		local glass = P(m, Vector3.new(6, 6, 6), ai(0, 8, 14), Color3.fromRGB(200, 230, 255), M.Glass)
 		glass.Transparency = 0.85
 		glass.CanCollide = false
 		glass.CanQuery = false
@@ -232,9 +239,20 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 			use("cage", cx, 16, function(um)
 				local base = P(um, Vector3.new(6, 0.6, 5), CFrame.new(0, 3, 0), Color3.fromRGB(120, 90, 60), M.Wood)
 				base.Name = "CageBase"
+				-- stand + see-through solid box so nobody can fly inside; rescue with E from outside
+				P(um, Vector3.new(6, 2.7, 5), CFrame.new(0, 1.35, 0), Color3.fromRGB(90, 70, 50), M.Wood)
+				local glass = P(um, Vector3.new(6.2, 5.4, 5.2), CFrame.new(0, 5.9, 0), Color3.fromRGB(200, 230, 255), M.Glass)
+				glass.Name = "CageGlass"
+				glass.Transparency = 0.9
 				for bx = -2.5, 2.5, 1 do
-					local bar = P(um, Vector3.new(0.2, 5, 0.2), CFrame.new(bx, 5.8, -2.4), Color3.fromRGB(200, 200, 210), M.Metal)
-					bar.CanCollide = false
+					for _, bz in { -2.4, 2.4 } do
+						P(um, Vector3.new(0.2, 5, 0.2), CFrame.new(bx, 5.8, bz), Color3.fromRGB(200, 200, 210), M.Metal)
+					end
+				end
+				for bz = -1.5, 1.5, 1 do
+					for _, bx in { -2.9, 2.9 } do
+						P(um, Vector3.new(0.2, 5, 0.2), CFrame.new(bx, 5.8, bz), Color3.fromRGB(200, 200, 210), M.Metal)
+					end
 				end
 				P(um, Vector3.new(6, 0.4, 5), CFrame.new(0, 8.4, 0), Color3.fromRGB(120, 90, 60), M.Wood)
 				um:SetAttribute("Index", i)
@@ -243,12 +261,12 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 		counter(0, -6, 14, 3, Color3.fromRGB(120, 200, 220))
 	elseif k == "gym" then
 		for _, bx in { -12, 0, 12 } do
-			local bag = P(m, Vector3.new(6, 2.6, 2.6), at(bx, 6, 8) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(180, 40, 40), M.Fabric, Enum.PartType.Cylinder)
+			local bag = P(m, Vector3.new(6, 2.6, 2.6), ai(bx, 6, 8) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(180, 40, 40), M.Fabric, Enum.PartType.Cylinder)
 			bag.Name = "TrainingBag"
-			P(m, Vector3.new(0.3, 7, 0.3), at(bx, 12.5, 8), Color3.fromRGB(60, 60, 60), M.Metal)
+			P(m, Vector3.new(0.3, 7, 0.3), ai(bx, 12.5, 8), Color3.fromRGB(60, 60, 60), M.Metal)
 		end
 		for _, bx in { -10, 10 } do
-			P(m, Vector3.new(6, 1.4, 2.4), at(bx, 1.5, -8), Color3.fromRGB(40, 40, 40), M.Fabric)
+			P(m, Vector3.new(6, 1.4, 2.4), ai(bx, 1.5, -8), Color3.fromRGB(40, 40, 40), M.Fabric)
 		end
 	elseif k == "lab" then
 		use("mutator", 0, 14, function(um)
@@ -257,15 +275,15 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 			tube.Name = "Tube"
 		end)
 		for _, tx in { -12, 12 } do
-			P(m, Vector3.new(8, 3.4, 4), at(tx, 1.7, 0), Color3.fromRGB(230, 235, 240), M.Metal)
-			P(m, Vector3.new(1, 1.4, 1), at(tx, 4.1, 0), Color3.fromRGB(120, 255, 120), M.Neon)
+			P(m, Vector3.new(8, 3.4, 4), ai(tx, 1.7, 0), Color3.fromRGB(230, 235, 240), M.Metal)
+			P(m, Vector3.new(1, 1.4, 1), ai(tx, 4.1, 0), Color3.fromRGB(120, 255, 120), M.Neon)
 		end
 		for i = 1, def.lasers or 2 do
 			laser(i, def.lasers or 2)
 		end
 	elseif k == "library" then
 		for _, sx in { -15, -9, 9, 15 } do
-			P(m, Vector3.new(3, 12, 16), at(sx, 6, 8), Color3.fromRGB(110, 70, 40), M.Wood)
+			P(m, Vector3.new(3, 12, 16), ai(sx, 6, 8), Color3.fromRGB(110, 70, 40), M.Wood)
 		end
 		for i, dx in { -4, 4 } do
 			use("study", dx, 0, function(um)

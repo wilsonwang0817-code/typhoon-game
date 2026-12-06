@@ -541,4 +541,8 @@ return {
 	hk_v = "V",
 	hd_skill = "Skill khas (tergantung kelangkaan merpati yang kamu pakai di Gaya)",
 	skillTitle = "Skill khas: %s",
+	ribBest = "PALING HEMAT",
+	ribDeal = "PROMO",
+	ribHot = "LARIS",
+	bumper = "Mode bumper!",
 }

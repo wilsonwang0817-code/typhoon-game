@@ -333,7 +333,7 @@ function Config.EggInfo(key: string)
 	return Config.CreatureEggs[key] or Config.SpecialEggs[key]
 end
 
-Config.Version = "1.9"
+Config.Version = "1.9.1"
 -- Signature skill (V / phone "Skill" button) depends on the rarity of the pigeon you wear (Style menu).
 -- Rarer pigeons also fly a little faster (+SkillSpeedPer max speed per tier above Common).
 Config.SkillByTier = { "magnet", "magnet", "dash", "fan", "shield", "quake", "meteor", "meteor", "vortex", "vortex", "blink", "blink" }
@@ -348,6 +348,9 @@ Config.Skills = {
 	blink = { cd = 12, dist = 36 }, -- teleport forward
 }
 Config.SkillSpeedPer = 1.5
+-- wall bumps: two bumps within BonkWindow seconds turn on BonkGuard seconds of bumper mode
+Config.BonkWindow = 3
+Config.BonkGuard = 3
 -- Experience Notification string asset ids (Creator Dashboard > Engagement > Notifications); "" = off
 Config.Notify = { egg = "", coins = "", party = "" }
 -- In-game offers: at most one popup every this many seconds, each kind at most every OfferEach
@@ -420,7 +423,7 @@ Config.Buildings = {
 	{ key = "cinema", pos = Vector3.new(-134, 0, -26), food = "popcorn", foodN = 8, staff = { "usher", "usher" }, color = Color3.fromRGB(150, 40, 60) },
 	{ key = "subway", pos = Vector3.new(186, 0, 186), food = "crumb", foodN = 12, staff = { "subrat", "subrat", "subrat", "subrat" }, color = Color3.fromRGB(90, 96, 104) },
 }
-Config.BuildingSize = Vector3.new(40, 16, 40) -- interior shell
+Config.BuildingSize = Vector3.new(50, 24, 50) -- interior shell
 Config.FoodRespawn = 70
 -- Street food: a cap on how much lies around (grows a little per player), uneaten food rots away,
 -- and nothing new spawns while the cap is reached.
@@ -553,7 +556,7 @@ Config.BossReward = 1000
 Config.Sounds = {
 	flap = { id = "rbxasset://sounds/action_swim.mp3", vol = 0.22, pitch = 1.7 },
 	land = { id = "rbxasset://sounds/action_jump_land.mp3", vol = 0.35, pitch = 1.5 },
-	bonk = { id = "rbxasset://sounds/oof.ogg", vol = 0.45, pitch = 1.35 },
+	bonk = { id = "rbxasset://sounds/action_jump_land.mp3", vol = 0.25, pitch = 1.3 },
 	hit = { id = "rbxasset://sounds/ouch.ogg", vol = 0.4, pitch = 1.5 },
 	coin = { id = "rbxasset://sounds/volume_slider.ogg", vol = 0.45, pitch = 2.2 },
 	splat = { id = "rbxasset://sounds/impact_water.mp3", vol = 0.45, pitch = 1.8 },
@@ -994,6 +997,10 @@ S.en = {
 	hd_skill = "Signature skill (changes with the rarity of the pigeon you wear in Style)",
 	skillTitle = "Signature skill: %s",
 	sk_dash = "Turbo Dash",
+	ribBest = "BEST VALUE",
+	ribDeal = "DEAL",
+	ribHot = "HOT",
+	bumper = "Bumper mode!",
 	btnUpgrades = "Upgrades",
 	btnStore = "Store",
 	close = "Close",
@@ -1536,6 +1543,10 @@ S.zh = {
 	hk_v = "V",
 	hd_skill = "招牌技能（依你在造型裡穿的鴿子稀有度而不同）",
 	skillTitle = "招牌技能：%s",
+	ribBest = "最划算",
+	ribDeal = "超值",
+	ribHot = "熱賣",
+	bumper = "防撞模式！",
 	btnUpgrades = "升級",
 	btnStore = "商店",
 	close = "關閉",

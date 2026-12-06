@@ -478,6 +478,11 @@ function CityBuilder.build(): Folder
 			local a = i / 6 * math.pi
 			P(pc, Vector3.new(Layout.CAGE_R * 2, 0.6, 0.6), CFrame.new(cg + Vector3.new(0, 21, 0)) * CFrame.Angles(0, a, 0), barC, M.Metal)
 		end
+		-- invisible solid drum inside the bars: pigeons used to squeeze between the bars and through the roof
+		local drum = vcyl(pc, 21, Layout.CAGE_R * 2 - 0.4, cg + Vector3.new(0, 11, 0), barC, M.Glass)
+		drum.Name = "CageWall"
+		drum.Transparency = 1
+		drum.CastShadow = false
 		local lock = P(pc, Vector3.new(1.6, 3.6, 3), CFrame.new(cg + Vector3.new(Layout.CAGE_R + 0.6, 8, 0)), Color3.fromRGB(201, 162, 39), M.Metal)
 		lock.Name = "Padlock"
 		-- trapped pigeons

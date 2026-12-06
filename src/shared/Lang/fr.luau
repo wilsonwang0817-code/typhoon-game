@@ -541,4 +541,8 @@ return {
 	hk_v = "V",
 	hd_skill = "Pouvoir spécial (dépend de la rareté du pigeon porté dans Style)",
 	skillTitle = "Pouvoir spécial : %s",
+	ribBest = "MEILLEUR PRIX",
+	ribDeal = "PROMO",
+	ribHot = "TOP",
+	bumper = "Mode pare-chocs !",
 }

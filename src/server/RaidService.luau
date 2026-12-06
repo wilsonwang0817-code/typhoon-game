@@ -50,7 +50,10 @@ local function win()
 	setState("idle", 0)
 	for _, c in captured do
 		if not PS.giveToPlayer(c.userId, c.rec) then
-			Wild.spawnAt(c.rec, Layout.CAGE + Vector3.new(math.random(-20, 20), 4, math.random(-20, 20)))
+			-- outside the cage walls so they can be picked up
+			local a = math.random() * math.pi * 2
+			local r = Layout.CAGE_R + 4 + math.random() * 8
+			Wild.spawnAt(c.rec, Layout.CAGE + Vector3.new(math.cos(a) * r, 4, math.sin(a) * r))
 		end
 	end
 	clearCage()

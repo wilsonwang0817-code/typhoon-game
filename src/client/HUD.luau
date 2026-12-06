@@ -273,7 +273,8 @@ function HUD.start(Flight, Interact, audio)
 	vlist(quest, 4)
 	local qTitle = text(quest, { Font = Enum.Font.FredokaOne, TextSize = 18, LayoutOrder = 1 })
 	-- tap the quest card to fold it (folded by default on phones to keep the screen clear)
-	local questOpen = not UserInputService.TouchEnabled
+	-- the tutorial guide always starts open; after that phones fold it until tapped
+	local questOpen = not UserInputService.TouchEnabled or (tonumber(player:GetAttribute("TutStep")) or 1) > 0
 	quest.Active = true
 	quest.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -322,8 +323,9 @@ function HUD.start(Flight, Interact, audio)
 	bTal.LayoutOrder = 8
 	local bReb = button(menu, Config.T("btnRebirth"), Color3.fromRGB(255, 160, 230), 150)
 	bReb.LayoutOrder = 9
-	local bHelp = button(menu, Config.T("btnHelp"), Color3.fromRGB(200, 230, 255), 150)
-	bHelp.LayoutOrder = 10
+	-- controls help stays on screen next to the menu button
+	local bHelp = button(menuBar, "❓ " .. Config.T("btnHelp"), Color3.fromRGB(200, 230, 255), 70)
+	bHelp.LayoutOrder = 3
 	local bFb = button(menu, Config.T("btnFeedback"), PAPER, 150)
 	bFb.LayoutOrder = 11
 	local bLang = button(menu, "🌐 " .. Config.T("btnLang"), PAPER, 150)
@@ -520,6 +522,75 @@ function HUD.start(Flight, Interact, audio)
 		end
 		return priceCache[it.key]
 	end
+	-- store thumbnails: if you uploaded an icon for the product/pass in Creator Dashboard it is used,
+	-- otherwise a drawn tile (gradient + pigeon or emoji + ribbon) so the store never looks empty
+	local ART: { [string]: { e: string, a: Color3, b: Color3, bird: string?, mut: string?, rib: string? } } = {
+		vip = { e = "👑", a = Color3.fromRGB(255, 214, 70), b = Color3.fromRGB(255, 120, 40), bird = "royal", mut = "gold", rib = "ribBest" },
+		bag = { e = "🎒", a = Color3.fromRGB(120, 200, 255), b = Color3.fromRGB(60, 110, 230) },
+		vaultPlus = { e = "🥚", a = Color3.fromRGB(255, 240, 190), b = Color3.fromRGB(240, 170, 60) },
+		offline = { e = "🌙", a = Color3.fromRGB(90, 90, 200), b = Color3.fromRGB(30, 30, 80) },
+		hatchSpeed = { e = "🔥", a = Color3.fromRGB(255, 180, 90), b = Color3.fromRGB(230, 70, 50) },
+		trail = { e = "🌈", a = Color3.fromRGB(255, 120, 200), b = Color3.fromRGB(110, 140, 255), bird = "disco", mut = "rainbow" },
+		starter = { e = "🎁", a = Color3.fromRGB(255, 230, 120), b = Color3.fromRGB(255, 110, 140), bird = "golden", rib = "ribDeal" },
+		eggRare = { e = "🥚", a = Color3.fromRGB(140, 220, 255), b = Color3.fromRGB(80, 120, 255) },
+		premiumEgg = { e = "🥚", a = Color3.fromRGB(230, 150, 255), b = Color3.fromRGB(120, 50, 220), bird = "cosmic", rib = "ribHot" },
+		premiumEgg10 = { e = "🥚", a = Color3.fromRGB(255, 120, 220), b = Color3.fromRGB(90, 30, 180), bird = "galaxy", mut = "galaxy", rib = "ribBest" },
+		luck = { e = "🍀", a = Color3.fromRGB(150, 255, 150), b = Color3.fromRGB(30, 160, 80) },
+		instantHatch = { e = "⚡", a = Color3.fromRGB(255, 250, 140), b = Color3.fromRGB(255, 170, 30) },
+		lockRepair = { e = "🔧", a = Color3.fromRGB(210, 220, 230), b = Color3.fromRGB(110, 120, 140) },
+		guardExtend = { e = "💪", a = Color3.fromRGB(255, 200, 150), b = Color3.fromRGB(200, 110, 60) },
+		koShield = { e = "🛡", a = Color3.fromRGB(190, 240, 255), b = Color3.fromRGB(80, 170, 240) },
+		grabBoost = { e = "🦅", a = Color3.fromRGB(255, 220, 160), b = Color3.fromRGB(170, 110, 50) },
+		partyRain = { e = "🍞", a = Color3.fromRGB(255, 230, 170), b = Color3.fromRGB(230, 140, 60) },
+		summonBoss = { e = "☠", a = Color3.fromRGB(255, 120, 100), b = Color3.fromRGB(120, 20, 40) },
+		coinsS = { e = "💵", a = Color3.fromRGB(255, 240, 150), b = Color3.fromRGB(230, 170, 40) },
+		coinsM = { e = "💰", a = Color3.fromRGB(255, 230, 110), b = Color3.fromRGB(220, 140, 20), rib = "ribHot" },
+		coinsL = { e = "🏦", a = Color3.fromRGB(255, 220, 90), b = Color3.fromRGB(200, 110, 10), rib = "ribBest" },
+	}
+	local iconCache: { [string]: string } = {}
+	local function storeArt(parent: Instance, it: any, size: number, z: number): Frame
+		local art = ART[it.key] or { e = "⭐", a = TAXI, b = Color3.fromRGB(255, 140, 40) }
+		local tile = new("Frame", { Size = UDim2.fromOffset(size, size), BackgroundColor3 = PAPER, ZIndex = z, ClipsDescendants = true }, parent)
+		corner(tile, 12)
+		new("UIGradient", { Color = ColorSequence.new(art.a, art.b), Rotation = 60 }, tile)
+		local st = new("UIStroke", { Color = PAPER, Thickness = 2, Transparency = 0.2 }, tile)
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		-- soft shine
+		local shine = new("Frame", { Size = UDim2.new(1.4, 0, 0.45, 0), Position = UDim2.new(-0.2, 0, -0.1, 0), Rotation = -12, BackgroundColor3 = PAPER, BackgroundTransparency = 0.82, ZIndex = z, BorderSizePixel = 0 }, tile)
+		local _ = shine
+		if art.bird then
+			pigeonView(tile, { b = art.bird, m = art.mut or "" }, true, { Size = UDim2.fromScale(1, 1), ZIndex = z + 1 })
+			text(tile, { Text = art.e, TextSize = math.floor(size * 0.32), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -2, 1, -2), ZIndex = z + 2 })
+		else
+			text(tile, { Text = art.e, TextSize = math.floor(size * 0.6), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), ZIndex = z + 1 })
+		end
+		if art.rib then
+			local rib = new("TextLabel", { Text = Config.T(art.rib), Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = PAPER, BackgroundColor3 = Color3.fromRGB(230, 40, 60), Size = UDim2.fromOffset(size, 16), Position = UDim2.fromOffset(0, 0), ZIndex = z + 3, BorderSizePixel = 0 }, tile)
+			local _ = rib
+		end
+		-- uploaded icon from Creator Dashboard wins when there is one
+		local function useIcon(img: string)
+			new("ImageLabel", { Image = img, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z + 2, ScaleType = Enum.ScaleType.Crop }, tile)
+		end
+		if iconCache[it.key] then
+			if iconCache[it.key] ~= "" then
+				useIcon(iconCache[it.key])
+			end
+		elseif it.id ~= 0 then
+			task.spawn(function()
+				local ok, info = pcall(function()
+					return game:GetService("MarketplaceService"):GetProductInfo(it.id, if it.kind == "pass" then Enum.InfoType.GamePass else Enum.InfoType.Product)
+				end)
+				local icon = if ok and info and typeof(info.IconImageAssetId) == "number" and info.IconImageAssetId > 0 then "rbxassetid://" .. info.IconImageAssetId else ""
+				iconCache[it.key] = icon
+				if icon ~= "" and tile.Parent then
+					useIcon(icon)
+				end
+			end)
+		end
+		return tile
+	end
+	HUD.storeArt = storeArt
 	local function buy(key: string)
 		local remote = Remotes:WaitForChild("Buy") :: RemoteEvent
 		remote:FireServer(key)
@@ -598,6 +669,16 @@ function HUD.start(Flight, Interact, audio)
 				if it.key == "starter" then
 					r.BackgroundColor3 = Color3.fromRGB(255, 240, 200)
 				end
+				-- thumbnail on the left, text moves right
+				local tile = storeArt(r, it, 84, 23)
+				tile.AnchorPoint = Vector2.new(0, 0.5)
+				tile.Position = UDim2.fromScale(0, 0.5)
+				local left = r:FindFirstChildWhichIsA("Frame")
+				if left and left ~= tile then
+					left.Position = UDim2.fromOffset(94, 0)
+					left.Size = UDim2.new(1, -264, 0, 0)
+				end
+				new("UISizeConstraint", { MinSize = Vector2.new(0, 104) }, r)
 				buttons[it.key] = b
 				b.Activated:Connect(function()
 					buy(it.key)
@@ -765,6 +846,7 @@ function HUD.start(Flight, Interact, audio)
 	padding(offerCard, 16, 10)
 	vlist(offerCard, 6, Enum.HorizontalAlignment.Center)
 	addScale(offerCard)
+	local offerArtHolder = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(96, 96), LayoutOrder = 0 }, offerCard)
 	local offerTitle = text(offerCard, { Text = Config.T("offerTitle"), Font = Enum.Font.FredokaOne, TextSize = 20, LayoutOrder = 1 })
 	local offerBody = text(offerCard, { TextSize = 15, LayoutOrder = 2 }, UDim.new(0, 320))
 	local offerRow = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = 3 }, offerCard)
@@ -794,6 +876,8 @@ function HUD.start(Flight, Interact, audio)
 		offerTitle.Text = Config.T("offerTitle") .. " · " .. Config.T("store_" .. key)
 		offerBody.Text = Config.T(bodyKey)
 		offerBuy.Text = "R$ " .. priceOf(it)
+		offerArtHolder:ClearAllChildren()
+		storeArt(offerArtHolder, it, 96, 2)
 		offerCard.Visible = true
 		task.delay(12, function()
 			if offerKey == key then

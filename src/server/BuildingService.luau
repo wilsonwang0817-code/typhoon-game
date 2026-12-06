@@ -225,7 +225,8 @@ local function stepLasers(dt: number)
 		for _, l in shop.lasers do
 			local ph = l:GetAttribute("Phase") or 0
 			local baseZ = l:GetAttribute("BaseZ") or 0
-			local y = 2.5 + 2 * math.sin(clock * Config.LaserSpeed * 2 + ph)
+			-- sweep most of the (taller) room so flying high over them doesn't work
+			local y = 2 + (Config.BuildingSize.Y - 6) * (0.5 + 0.5 * math.sin(clock * Config.LaserSpeed * 0.9 + ph))
 			local z = baseZ + 3 * math.sin(clock * Config.LaserSpeed + ph * 1.3)
 			l.CFrame = bcf * CFrame.new(0, y, z)
 		end

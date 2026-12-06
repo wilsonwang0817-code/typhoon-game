@@ -541,4 +541,8 @@ return {
 	hk_v = "V",
 	hd_skill = "Habilidade especial (muda com a raridade do pombo que você veste em Estilo)",
 	skillTitle = "Habilidade especial: %s",
+	ribBest = "MELHOR PREÇO",
+	ribDeal = "OFERTA",
+	ribHot = "POPULAR",
+	bumper = "Modo para-choque!",
 }

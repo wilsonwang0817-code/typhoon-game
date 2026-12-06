@@ -540,4 +540,8 @@ return {
 	hk_v = "V",
 	hd_skill = "招牌技能（依你在造型里穿的鸽子稀有度而不同）",
 	skillTitle = "招牌技能：%s",
+	ribBest = "最划算",
+	ribDeal = "超值",
+	ribHot = "热卖",
+	bumper = "防撞模式！",
 }

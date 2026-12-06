@@ -540,4 +540,8 @@ return {
 	hk_v = "V",
 	hd_skill = "시그니처 스킬 (스타일에서 입은 비둘기 희귀도에 따라 달라짐)",
 	skillTitle = "시그니처 스킬: %s",
+	ribBest = "최고 가성비",
+	ribDeal = "특가",
+	ribHot = "인기",
+	bumper = "범퍼 모드!",
 }

@@ -541,4 +541,8 @@ return {
 	hk_v = "V",
 	hd_skill = "Habilidad especial (cambia según la rareza de la paloma que vistes en Estilo)",
 	skillTitle = "Habilidad especial: %s",
+	ribBest = "MEJOR PRECIO",
+	ribDeal = "OFERTA",
+	ribHot = "POPULAR",
+	bumper = "¡Modo parachoques!",
 }

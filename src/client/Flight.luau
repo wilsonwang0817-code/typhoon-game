@@ -170,13 +170,40 @@ local function puff(n: number)
 	end
 end
 
+-- Wall bumps: a light bump the first time; bump again within a few seconds and you get
+-- Config.BonkGuard seconds of "bumper mode" (no stun, no slowdown, no sound, you just slide
+-- along walls) so corners can't trap you. Hazards (cars, lasers, staff) still hit and still drop coins.
+local bonkTimes: { number } = {}
+local bonkGuardUntil = 0
+
+function Flight.bonkGuarded(): boolean
+	return os.clock() < bonkGuardUntil
+end
+
 local function bonk()
-	Flight.shake(0.5)
-	st.stun = 0.45
-	st.speed = math.min(st.speed, 14)
-	st.vy = math.max(st.vy, 5)
-	say("BONK!")
-	puff(8)
+	local t = os.clock()
+	if t < bonkGuardUntil then
+		return
+	end
+	table.insert(bonkTimes, t)
+	while bonkTimes[1] and t - bonkTimes[1] > Config.BonkWindow do
+		table.remove(bonkTimes, 1)
+	end
+	if #bonkTimes >= 2 then
+		table.clear(bonkTimes)
+		bonkGuardUntil = t + Config.BonkGuard
+		puff(4)
+		say(Config.T("bumper"), Color3.fromRGB(140, 220, 255))
+		return
+	end
+	Flight.shake(0.2)
+	st.stun = 0.2
+	st.speed = math.max(math.min(st.speed, 22), st.speed * 0.6)
+	st.vy = math.max(st.vy, 3)
+	if Flight.audio then
+		Flight.audio.play("bonk", nil, 1, 0.8)
+	end
+	puff(5)
 end
 
 local function land(vy: number)
@@ -214,14 +241,19 @@ local function airMove(move: Vector3)
 		n = -fwd()
 	end
 	n = n.Unit
-	st.pos = centre + n * 0.3
+	st.pos = centre + n * 0.6
 	if hit.Normal.Y < -0.5 then
 		st.vy = math.min(st.vy, -2)
 	end
 	local f = fwd()
 	local d = f:Dot(n)
 	if d < 0 then
-		local r = f - 2 * d * n
+		-- glancing hits (and bumper mode) slide along the wall; head-on hits bounce off
+		local slide = f - d * n
+		local r = if Flight.bonkGuarded() or d > -0.6 then slide else f - 2 * d * n
+		if r.Magnitude < 0.05 then
+			r = n
+		end
 		st.yaw = math.atan2(-r.X, -r.Z)
 	end
 	if st.bonkCD <= 0 then
