@@ -141,6 +141,7 @@ function VaultService.damage(player: Player, pos: Vector3, radius: number, amoun
 				return true
 			end
 			amount = math.floor(amount * PS.talentMult(player, "power") + 0.5)
+			PS.track(player, "lockDmg", math.min(v.hp, amount))
 			v.hp = math.max(0, v.hp - amount)
 			v.lastHit = os.clock()
 			Net.say("-" .. amount, v.lock.Position + Vector3.new(0, 2, 0), Color3.fromRGB(255, 200, 90))
@@ -204,6 +205,7 @@ function VaultService.interact(player: Player, target: Instance)
 	end
 	PS.pickUpEgg(player, e.k, e.best, { userId = owner.UserId, plot = plot, slot = 0, left = math.max(0, e.readyAt - now()) })
 	Net.toast(player, "tEggStole", "c_" .. e.k)
+	PS.track(player, "stealEgg", 1)
 	Net.toast(owner, "tEggStolen", player.DisplayName, "c_" .. e.k)
 	PS.say(player, "YOINK!", Color3.fromRGB(255, 107, 61))
 end
@@ -223,7 +225,7 @@ function VaultService.serialize(plot: number?): { any }
 	local v = plot and vaults[plot]
 	if v then
 		for _, e in v.eggs do
-			table.insert(out, { k = e.k, best = e.best, left = math.max(0, e.readyAt - now()) })
+			table.insert(out, { k = e.k, best = e.best, at = os.time() + math.max(0, e.readyAt - now()) })
 		end
 	end
 	return out
@@ -238,7 +240,8 @@ function VaultService.load(plot: number, data: any)
 	if typeof(data) == "table" then
 		for _, e in data do
 			if typeof(e) == "table" and typeof(e.k) == "string" and Config.EggInfo(e.k) and #v.eggs < V.slots then
-				table.insert(v.eggs, { k = e.k, best = e.best == true, readyAt = now() + math.max(0, tonumber(e.left) or 0) })
+				local left = if tonumber(e.at) then (tonumber(e.at) :: number) - os.time() else (tonumber(e.left) or 0)
+				table.insert(v.eggs, { k = e.k, best = e.best == true, readyAt = now() + math.max(0, left) })
 			end
 		end
 	end
@@ -289,6 +292,7 @@ local function tick(dt: number)
 						removeEgg(plot, i)
 						Net.toast(owner, "tEggHatch", rec)
 						PS.addXP(owner, Config.XP.hatch)
+						PS.track(owner, "hatch", 1)
 					elseif not e.part or not e.part:GetAttribute("FullToast") then
 						if e.part then
 							e.part:SetAttribute("FullToast", true)

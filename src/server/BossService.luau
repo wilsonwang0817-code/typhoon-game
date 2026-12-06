@@ -166,6 +166,7 @@ local function stepGrabs()
 			egg:Destroy()
 			if typeof(boss) == "string" then
 				PS.pickUpEgg(player, boss)
+				PS.track(player, "grab", 1)
 				Net.toast(player, "tGrabbed", "c_" .. boss)
 				PS.say(player, "MINE!", Color3.fromRGB(255, 220, 90))
 			end
@@ -285,6 +286,12 @@ local function fight(def: any)
 	end
 	workspace:SetAttribute("BossState", "")
 	workspace:SetAttribute("BossKey", "")
+end
+
+function BossService.forceRandom()
+	if workspace:GetAttribute("BossState") == "" then
+		task.spawn(fight, pickBoss())
+	end
 end
 
 function BossService.start(playerService: any, creatureService: any, worldService: any)

@@ -311,6 +311,7 @@ local function splatNPC(n: NPC, owner: Player)
 		s.Size = Vector3.new(1.4, 1.4, 1.4)
 		n.splat = s
 	end
+	PS.track(owner, "drop", 1)
 	local key = n.id .. ":" .. owner.UserId
 	if n.kind == "suit" and (suitPaid[key] or 0) < os.clock() then
 		suitPaid[key] = os.clock() + 20
@@ -482,9 +483,9 @@ local function stepDrops(dt: number)
 		for _, pl in Players:GetPlayers() do
 			if pl ~= d.owner then
 				local r = PS.getRoot(pl)
-				if not done and r and (r.Position - from).Magnitude < Config.DropHitRadius then
+				if not done and r and not PS.isSafe(pl) and (r.Position - from).Magnitude < Config.DropHitRadius then
 					Net.say("SPLAT!", r.Position + Vector3.new(0, 3.5, 0), Color3.fromRGB(255, 255, 255))
-					PS.hit(pl, "splat", nil)
+					PS.hit(pl, "splat", nil, d.owner)
 					done = true
 					break
 				end
@@ -758,6 +759,7 @@ function WorldService.consume(player: Player, m: Model)
 	player:SetAttribute("Combo", c.n)
 	player:SetAttribute("ComboAt", workspace:GetServerTimeNow())
 	PS.addCoins(player, v)
+	PS.track(player, if Config.Bugs[kind] or kind == "goldbeetle" then "bug" else "eat", 1)
 	PS.say(player, "+" .. v, if kind == "goldbeetle" then Color3.fromRGB(255, 200, 40) else Color3.fromRGB(255, 220, 90))
 	if kind == "crumb" then
 		task.delay(20, function()

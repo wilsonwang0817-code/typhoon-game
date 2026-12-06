@@ -21,11 +21,15 @@ local castParams = RaycastParams.new()
 castParams.FilterType = Enum.RaycastFilterType.Exclude
 
 local function luck(): number
+	local l = 1
 	local t = workspace:GetAttribute("LuckUntil")
 	if typeof(t) == "number" and t > workspace:GetServerTimeNow() then
-		return 2
+		l *= 2
 	end
-	return 1
+	if workspace:GetAttribute("Party") == true then
+		l *= Config.Weekly.luck
+	end
+	return l
 end
 
 local function breedsOf(rarity: number): { string }
@@ -50,6 +54,9 @@ function WildService.roll(bonus: number, minRarity: number?): Rec
 		if i >= 5 then
 			w *= L
 		end
+		if i >= 7 then
+			w *= L
+		end
 		if minRarity and i < minRarity then
 			w = 0
 		end
@@ -66,7 +73,13 @@ function WildService.roll(bonus: number, minRarity: number?): Rec
 		end
 	end
 	local list = breedsOf(rarity)
-	local breed = list[rng:NextInteger(1, #list)]
+	local breed = if #list > 0 then list[rng:NextInteger(1, #list)] else "street"
+	-- this week's limited breed
+	local weekly = workspace:GetAttribute("WeeklyBreed")
+	local wchance = Config.Weekly.featuredChance * (if workspace:GetAttribute("Party") == true then Config.Weekly.partyMult else 1) * bonus
+	if typeof(weekly) == "string" and Config.Breeds[weekly] and rng:NextNumber() < wchance then
+		breed = weekly
+	end
 	local mut = ""
 	for i = #Config.Mutations, 1, -1 do
 		local mu = Config.Mutations[i]
@@ -75,6 +88,9 @@ function WildService.roll(bonus: number, minRarity: number?): Rec
 			mut = mu.key
 			break
 		end
+	end
+	if workspace:GetAttribute("Party") == true and rng:NextNumber() < Config.Weekly.shadowChance then
+		mut = "shadow"
 	end
 	return { b = breed, m = mut }
 end
@@ -177,6 +193,7 @@ function WildService.recruit(player: Player, m: Model)
 		PS.addCoins(player, -price)
 	end
 	PS.pickUp(player, info.rec, nil)
+	PS.track(player, "recruit", 1)
 	PS.say(player, "Coo?", Color3.fromRGB(255, 255, 255))
 end
 

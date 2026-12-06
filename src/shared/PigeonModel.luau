@@ -90,9 +90,55 @@ function PigeonModel.build(opts: Opts?): Model
 	if breed.metal then
 		mat = Enum.Material.Metal
 	end
+	if breed.wing then
+		wingC = breed.wing
+	end
+	if breed.tip then
+		tipC = breed.tip
+	end
+	if typeof(breed.mat) == "string" then
+		local ok, m = pcall(function()
+			return (Enum.Material :: any)[breed.mat]
+		end)
+		if ok and m then
+			mat = m
+		end
+	end
+	local headC = breed.head or darker(body, 0.92)
+	local glowTips: Color3? = nil
+	local sparkle: Color3? = breed.sparkle
+	local fade = if breed.ghost then 0.45 else 0
 	if mutation == "gold" then
 		body, neckC, wingC, tipC = Color3.fromRGB(255, 200, 60), Color3.fromRGB(255, 220, 110), Color3.fromRGB(240, 180, 40), Color3.fromRGB(200, 130, 20)
+		headC = darker(body, 0.92)
 		mat = Enum.Material.Foil
+	elseif mutation == "diamond" then
+		body, neckC, wingC, tipC = Color3.fromRGB(200, 240, 255), Color3.fromRGB(160, 225, 255), Color3.fromRGB(180, 230, 255), Color3.fromRGB(120, 200, 255)
+		headC = body
+		mat = Enum.Material.Glass
+		sparkle = sparkle or Color3.fromRGB(220, 250, 255)
+	elseif mutation == "galaxy" then
+		body, neckC, wingC = Color3.fromRGB(40, 20, 80), Color3.fromRGB(255, 120, 240), Color3.fromRGB(60, 30, 110)
+		headC = body
+		glowTips = Color3.fromRGB(150, 110, 255)
+		sparkle = Color3.fromRGB(255, 255, 255)
+	elseif mutation == "candy" then
+		body, neckC, wingC, tipC = Color3.fromRGB(255, 180, 210), Color3.fromRGB(140, 230, 220), Color3.fromRGB(255, 150, 200), Color3.fromRGB(255, 250, 180)
+		headC = body
+	elseif mutation == "frozen" then
+		body, wingC, tipC = body:Lerp(Color3.fromRGB(200, 235, 255), 0.6), wingC:Lerp(Color3.fromRGB(190, 230, 255), 0.6), Color3.fromRGB(220, 245, 255)
+		headC = body
+		mat = Enum.Material.Ice
+	elseif mutation == "lava" then
+		body, wingC = Color3.fromRGB(50, 30, 25), Color3.fromRGB(70, 35, 25)
+		headC = body
+		mat = Enum.Material.CrackedLava
+		glowTips = Color3.fromRGB(255, 110, 30)
+	elseif mutation == "shadow" then
+		body, neckC, wingC, tipC = Color3.fromRGB(15, 12, 22), Color3.fromRGB(120, 40, 200), Color3.fromRGB(25, 20, 35), Color3.fromRGB(10, 8, 15)
+		headC = body
+		glowTips = Color3.fromRGB(150, 60, 255)
+		fade = math.max(fade, 0.2)
 	elseif mutation == "soaked" then
 		body, wingC, tipC = darker(body, 0.78):Lerp(Color3.fromRGB(60, 110, 170), 0.25), darker(wingC, 0.75):Lerp(Color3.fromRGB(60, 110, 170), 0.25), darker(tipC, 0.8)
 	end
@@ -112,7 +158,7 @@ function PigeonModel.build(opts: Opts?): Model
 	local neck = add("Neck", Vector3.new(1.35, 1.5, 1.35), neckC, CFrame.new(0, 0.7, -0.95), "sphere")
 	neck.Reflectance = 0.25
 	-- head: a hub part on a joint so it can bob and peck; everything on the head welds to it
-	local head = mk(model, "Head", Vector3.new(1.15, 1.15, 1.2), darker(body, 0.92), "sphere", mat)
+	local head = mk(model, "Head", Vector3.new(1.15, 1.15, 1.2), headC, "sphere", mat)
 	head.CFrame = root.CFrame * PigeonModel.HEAD
 	local hj = Instance.new("Weld")
 	hj.Name = "HeadJoint"
@@ -127,8 +173,27 @@ function PigeonModel.build(opts: Opts?): Model
 		return p
 	end
 	for _, s in { -1, 1 } do
-		addHead("Eye", Vector3.new(0.32, 0.32, 0.32), Color3.fromRGB(240, 138, 42), CFrame.new(s * 0.45, 1.5, -1.6), "sphere", Enum.Material.SmoothPlastic)
+		addHead("Eye", Vector3.new(0.32, 0.32, 0.32), breed.eye or Color3.fromRGB(240, 138, 42), CFrame.new(s * 0.45, 1.5, -1.6), "sphere", if breed.eye then Enum.Material.Neon else Enum.Material.SmoothPlastic)
 		addHead("Pupil", Vector3.new(0.16, 0.16, 0.16), Color3.fromRGB(17, 17, 17), CFrame.new(s * 0.53, 1.52, -1.66), "sphere", Enum.Material.SmoothPlastic)
+	end
+	-- breed head extras
+	if breed.mask then
+		addHead("Mask", Vector3.new(1.2, 0.32, 0.9), breed.mask, CFrame.new(0, 1.5, -1.45), "sphere", Enum.Material.SmoothPlastic)
+	end
+	if breed.halo then
+		local halo = addHead("Halo", Vector3.new(0.1, 1.1, 1.1), breed.halo, CFrame.new(0, 2.45, -1.3) * CFrame.Angles(0, 0, math.pi / 2), "cyl", Enum.Material.Neon)
+		halo.CastShadow = false
+	end
+	if breed.horns then
+		for _, sx in { -1, 1 } do
+			addHead("Horn", Vector3.new(0.18, 0.7, 0.18), breed.horns, CFrame.new(sx * 0.42, 2.05, -1.2) * CFrame.Angles(0, 0, -sx * 0.5), nil, Enum.Material.SmoothPlastic)
+			addHead("HornTip", Vector3.new(0.12, 0.35, 0.12), breed.horns, CFrame.new(sx * 0.66, 2.45, -1.2) * CFrame.Angles(0, 0, -sx * 0.9), nil, Enum.Material.SmoothPlastic)
+		end
+	end
+	if breed.mohawk then
+		for i = 0, 4 do
+			addHead("Mohawk", Vector3.new(0.14, 0.55 - math.abs(i - 2) * 0.08, 0.32), breed.mohawk, CFrame.new(0, 2.1, -1.65 + i * 0.22), nil, Enum.Material.Neon)
+		end
 	end
 	addHead("Beak", Vector3.new(0.3, 0.26, 0.7), Color3.fromRGB(232, 192, 138), CFrame.new(0, 1.22, -2.0) * CFrame.Angles(-0.15, 0, 0), "sphere", Enum.Material.SmoothPlastic)
 	addHead("Cere", Vector3.new(0.32, 0.18, 0.25), Color3.fromRGB(240, 240, 235), CFrame.new(0, 1.38, -1.82), "sphere", Enum.Material.SmoothPlastic)
@@ -252,6 +317,10 @@ function PigeonModel.build(opts: Opts?): Model
 			prim.Material = Enum.Material.Neon
 			prim.Color = breed.glow and (breed.glowColor or Color3.fromRGB(150, 90, 255)) or neckC
 		end
+		if glowTips then
+			prim.Material = Enum.Material.Neon
+			prim.Color = glowTips
+		end
 		local w1 = Instance.new("Weld")
 		w1.Name = "Wing" .. side
 		w1.Part0 = root
@@ -280,6 +349,26 @@ function PigeonModel.build(opts: Opts?): Model
 	end
 	if mutation == "rainbow" then
 		model:SetAttribute("Rainbow", true)
+	end
+	if sparkle then
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "Sparkle"
+		pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		pe.Color = ColorSequence.new(sparkle)
+		pe.LightEmission = 1
+		pe.Rate = 6
+		pe.Lifetime = NumberRange.new(0.6, 1.2)
+		pe.Speed = NumberRange.new(0.5, 1.5)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+		pe.Parent = bodyPart
+	end
+	if fade > 0 then
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") and d ~= root and d.Transparency < 1 then
+				d.Transparency = math.max(d.Transparency, fade)
+			end
+		end
 	end
 
 	CollectionService:AddTag(model, "Pigeon")

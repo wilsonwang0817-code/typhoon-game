@@ -375,6 +375,21 @@ function CityBuilder.build(): Folder
 	bench(park, Vector3.new(-16, py, 18), math.pi)
 	bench(park, Vector3.new(20, py, 12), math.pi / 2)
 	bench(park, Vector3.new(-22, py, -10), -math.pi / 2)
+	-- AFK lounge: the area around the fountain (Config.Lounge), marked by a ring and a sign
+	for i = 0, 35 do
+		local a = i / 36 * math.pi * 2
+		local dot = P(park, Vector3.new(1.6, 0.1, 1.6), CFrame.new(math.cos(a) * 26, py + 0.06, math.sin(a) * 26), Color3.fromRGB(180, 200, 255), M.Neon, Enum.PartType.Cylinder)
+		dot.CFrame = CFrame.new(math.cos(a) * 26, py + 0.06, math.sin(a) * 26) * CFrame.Angles(0, 0, math.pi / 2)
+		dot.Size = Vector3.new(0.1, 1.2, 1.2)
+		dot.CanCollide = false
+		dot.CanQuery = false
+		dot.CastShadow = false
+	end
+	vcyl(park, 8, 0.4, Vector3.new(0, py + 4, 26), Color3.fromRGB(80, 56, 36), M.Wood)
+	local lsign = P(park, Vector3.new(10, 3, 0.4), CFrame.new(0, py + 8.5, 26), Color3.fromRGB(180, 200, 255), M.SmoothPlastic)
+	lsign.Name = "LoungeSign"
+	signGui(lsign, Enum.NormalId.Back, "AFK LOUNGE zzz", Color3.fromRGB(20, 33, 43), Color3.fromRGB(180, 200, 255))
+	signGui(lsign, Enum.NormalId.Front, "AFK LOUNGE zzz", Color3.fromRGB(20, 33, 43), Color3.fromRGB(180, 200, 255))
 
 	-- hot dog cart
 	do

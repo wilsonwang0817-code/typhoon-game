@@ -274,6 +274,9 @@ local function damage(w: Wild, player: Player, amount: number)
 	end
 	w.hp = math.max(0, w.hp - amount)
 	w.dmg[player] = (w.dmg[player] or 0) + amount
+	if w.boss then
+		PS.track(player, "bossDmg", amount)
+	end
 	PS.addXP(player, amount * Config.XP.perDamage)
 	w.target = w.target or player
 	if w.fill then
@@ -311,6 +314,7 @@ local function damage(w: Wild, player: Player, amount: number)
 	for p, d in w.dmg do
 		if p.Parent and d >= w.def.hp * Config.GuardShare then
 			PS.addXP(p, Config.XP.creatureKill)
+			PS.track(p, "defeat", 1)
 			PS.addCoins(p, w.def.reward)
 			Net.toast(p, "tDefeated", "c_" .. w.def.key, Config.Short(w.def.reward))
 			local res = PS.unlockGuard(p, w.def.key)

@@ -163,6 +163,7 @@ function Breeding.hatch(player: Player)
 	refresh(player)
 	Net.toast(player, "tHatched", egg.result)
 	PS.addXP(player, Config.XP.hatch)
+	PS.track(player, "hatch", 1)
 	PS.say(player, "HATCHED!", Color3.fromRGB(255, 230, 120))
 end
 
@@ -193,6 +194,7 @@ local function onBreed(player: Player, slotA: any, slotB: any)
 	eggs[player] = { a = { b = a.b, m = a.m }, b = { b = b.b, m = b.m }, result = Breeding.roll(a, b), readyAt = now() + t }
 	refresh(player)
 	Net.toast(player, "tEgg", Config.Clock(t))
+	PS.track(player, "breed", 1)
 	PS.say(player, "Coo coo!", Color3.fromRGB(255, 200, 220))
 end
 

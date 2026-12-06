@@ -231,6 +231,7 @@ function HUD.start(Flight, Interact, audio)
 	vlist(eventCard, 2, Enum.HorizontalAlignment.Center)
 	local eventTitle = text(eventCard, { Font = Enum.Font.FredokaOne, TextSize = 20, TextColor3 = Color3.fromRGB(30, 70, 140), LayoutOrder = 1 })
 	local eventDesc = text(eventCard, { Font = Enum.Font.Gotham, TextSize = 14, TextColor3 = MUTE, LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Center }, UDim.new(0, 360))
+	local weekText = text(top, { Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = PAPER, TextStrokeTransparency = 0.3, LayoutOrder = 5 })
 	local bossCard = card(top, { LayoutOrder = 2, BackgroundColor3 = Color3.fromRGB(255, 232, 214), Visible = false })
 	padding(bossCard, 14, 8)
 	vlist(bossCard, 2, Enum.HorizontalAlignment.Center)
@@ -242,10 +243,12 @@ function HUD.start(Flight, Interact, audio)
 	local luckText = text(luckCard, { TextSize = 15, TextColor3 = Color3.fromRGB(30, 120, 50) })
 
 	-- top right: status
-	local status = card(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10) })
+	local rightCol = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY }, gui)
+	vlist(rightCol, 8, Enum.HorizontalAlignment.Right)
+	addScale(rightCol)
+	local status = card(rightCol, { LayoutOrder = 1 })
 	padding(status, 12, 10)
 	vlist(status, 6)
-	addScale(status)
 	local staRow = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = 1 }, status)
 	hlist(staRow, 8)
 	text(staRow, { Text = Config.T("stamina"), TextSize = 14, LayoutOrder = 1 })
@@ -261,6 +264,19 @@ function HUD.start(Flight, Interact, audio)
 	xpBack.LayoutOrder = 2
 	local bountyText = text(status, { Text = "👑 " .. Config.T("bounty"), TextSize = 15, LayoutOrder = 5, TextColor3 = Color3.fromRGB(200, 120, 0), Visible = false })
 	local draftText = text(status, { Text = Config.T("draft"), TextSize = 14, LayoutOrder = 6, TextColor3 = Color3.fromRGB(40, 150, 200), Visible = false })
+
+	-- right, under the status card: quests, playtime gift, lounge, new-player shield
+	local quest = card(rightCol, { LayoutOrder = 2 })
+	padding(quest, 12, 8)
+	vlist(quest, 4)
+	local qTitle = text(quest, { Font = Enum.Font.FredokaOne, TextSize = 18, LayoutOrder = 1 })
+	local qLines: { TextLabel } = {}
+	for i = 1, 4 do
+		qLines[i] = text(quest, { TextSize = 14, LayoutOrder = 1 + i, TextColor3 = MUTE }, UDim.new(0, 250))
+	end
+	local qPlay = text(quest, { TextSize = 13, LayoutOrder = 7, TextColor3 = Color3.fromRGB(60, 110, 170) })
+	local qLounge = text(quest, { Text = Config.T("lounge"), TextSize = 13, LayoutOrder = 8, TextColor3 = Color3.fromRGB(90, 90, 200), Visible = false }, UDim.new(0, 250))
+	local qSafe = text(quest, { TextSize = 13, LayoutOrder = 9, TextColor3 = GREEN, Visible = false })
 
 	-- left: menu buttons
 	local menu = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.45, 0), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY }, gui)
@@ -280,6 +296,8 @@ function HUD.start(Flight, Interact, audio)
 	bStyle.LayoutOrder = 7
 	local bTal = button(menu, Config.T("btnTalents"), Color3.fromRGB(160, 220, 255), 150)
 	bTal.LayoutOrder = 8
+	local bReb = button(menu, Config.T("btnRebirth"), Color3.fromRGB(255, 160, 230), 150)
+	bReb.LayoutOrder = 9
 
 	-- objective arrow (home when carrying, cage during a raid)
 	local arrow = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(80, 70), Visible = false }, gui)
@@ -516,6 +534,7 @@ function HUD.start(Flight, Interact, audio)
 		return { b = if typeof(b) == "string" then b else "street", m = if typeof(mu) == "string" then mu else "" }
 	end
 
+	local dexMut = ""
 	local function openDex()
 		local raw = player:GetAttribute("Dex")
 		local have = {}
@@ -527,36 +546,62 @@ function HUD.start(Flight, Interact, audio)
 		local total = #Config.BreedOrder * #Config.DexMutations
 		local count = num("DexCount")
 		openModal(Config.T("dexTitle"), Config.T("dexBody", count, total, math.floor(count * Config.DexBonus * 100 + 0.5)), function(area)
-			local sf = scroller(area, 340)
-			new("UIGridLayout", { CellSize = UDim2.fromOffset(98, 112), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
-			local order = 0
-			for _, b in Config.BreedOrder do
-				local rar = Config.Rarities[Config.Breeds[b].rarity]
-				for _, mu in Config.DexMutations do
-					order += 1
-					local got = have[b .. "|" .. mu]
-					local cell = new("Frame", { BackgroundColor3 = if got then rar.color:Lerp(PAPER, 0.55) else Color3.fromRGB(230, 233, 237), LayoutOrder = order, ZIndex = 23 }, sf)
-					corner(cell, 8)
-					padding(cell, 4, 4)
-					vlist(cell, 0, Enum.HorizontalAlignment.Center)
-					pigeonView(cell, { b = b, m = mu }, got == true, { Size = UDim2.fromOffset(86, 62), LayoutOrder = 0, ZIndex = 24 })
-					text(cell, {
-						Text = if got then Config.Name({ b = b, m = mu }) else Config.T("unknown"),
-						TextSize = 12,
-						TextXAlignment = Enum.TextXAlignment.Center,
-						LayoutOrder = 1,
-						ZIndex = 24,
-					}, UDim.new(1, 0))
-					text(cell, {
-						Text = (if mu == "" then Config.T("normal") else Config.T("m_" .. mu)),
-						Font = Enum.Font.Gotham,
-						TextSize = 11,
-						TextColor3 = MUTE,
-						TextXAlignment = Enum.TextXAlignment.Center,
-						LayoutOrder = 2,
-						ZIndex = 24,
-					}, UDim.new(1, 0))
+			-- mutation tabs
+			local tabs = new("ScrollingFrame", { Size = UDim2.new(1, 0, 0, 40), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X, ScrollBarThickness = 4, BackgroundTransparency = 1, BorderSizePixel = 0, ScrollingDirection = Enum.ScrollingDirection.X, LayoutOrder = 1, ZIndex = 22 }, area)
+			hlist(tabs, 6)
+			for i, mu in Config.DexMutations do
+				local n = 0
+				for _, b in Config.BreedOrder do
+					if have[b .. "|" .. mu] then
+						n += 1
+					end
 				end
+				local tb = new("TextButton", {
+					Text = (if mu == "" then Config.T("normal") else Config.T("m_" .. mu)) .. " " .. n .. "/" .. #Config.BreedOrder,
+					Font = Enum.Font.GothamBold,
+					TextSize = 13,
+					TextColor3 = INK,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, 32),
+					BackgroundColor3 = if mu == dexMut then TAXI else Color3.fromRGB(235, 238, 242),
+					LayoutOrder = i,
+					ZIndex = 23,
+				}, tabs)
+				padding(tb, 10, 0)
+				corner(tb, 8)
+				tb.Activated:Connect(function()
+					dexMut = mu
+					openDex()
+				end)
+			end
+			local sf = scroller(area, 330)
+			sf.LayoutOrder = 2
+			new("UIGridLayout", { CellSize = UDim2.fromOffset(98, 112), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
+			for order, b in Config.BreedOrder do
+				local info = Config.Breeds[b]
+				local rar = Config.Rarities[info.rarity]
+				local got = have[b .. "|" .. dexMut] == true
+				local cell = new("Frame", { BackgroundColor3 = if got then rar.color:Lerp(PAPER, 0.55) else Color3.fromRGB(230, 233, 237), LayoutOrder = order, ZIndex = 23 }, sf)
+				corner(cell, 8)
+				padding(cell, 4, 4)
+				vlist(cell, 0, Enum.HorizontalAlignment.Center)
+				pigeonView(cell, { b = b, m = dexMut }, got, { Size = UDim2.fromOffset(86, 62), LayoutOrder = 0, ZIndex = 24 })
+				text(cell, {
+					Text = if got then Config.Name({ b = b, m = dexMut }) else Config.T("unknown"),
+					TextSize = 12,
+					TextXAlignment = Enum.TextXAlignment.Center,
+					LayoutOrder = 1,
+					ZIndex = 24,
+				}, UDim.new(1, 0))
+				text(cell, {
+					Text = Config.T("r_" .. rar.key),
+					Font = Enum.Font.GothamBold,
+					TextSize = 11,
+					TextColor3 = rar.color:Lerp(INK, 0.35),
+					TextXAlignment = Enum.TextXAlignment.Center,
+					LayoutOrder = 2,
+					ZIndex = 24,
+				}, UDim.new(1, 0))
 			end
 		end, nil)
 	end
@@ -599,6 +644,41 @@ function HUD.start(Flight, Interact, audio)
 		refresh()
 	end
 	bTal.Activated:Connect(openTalents)
+
+	local function openRebirth()
+		local n = num("Rebirths")
+		local goBtn: TextButton? = nil
+		local costLine: TextLabel? = nil
+		local function refresh()
+			if costLine then
+				costLine.Text = Config.T("rebirthCost", Config.Short(num("Coins")), Config.Short(Config.RebirthCost(n)))
+			end
+			if goBtn then
+				goBtn.BackgroundColor3 = if num("Coins") >= Config.RebirthCost(n) then Color3.fromRGB(255, 160, 230) else Color3.fromRGB(230, 232, 236)
+			end
+		end
+		openModal(Config.T("rebirthTitle", n + 1), Config.T("rebirthBody"), function(area)
+			text(area, { Text = Config.T("rebirthNow", math.floor(n * Config.Rebirth.incomePer * 100)), TextSize = 16, LayoutOrder = 1, ZIndex = 23, TextColor3 = Color3.fromRGB(190, 60, 150) })
+			if n >= Config.Rebirth.max then
+				text(area, { Text = Config.T("rebirthMax"), TextSize = 16, LayoutOrder = 2, ZIndex = 23 })
+				return
+			end
+			costLine = text(area, { TextSize = 16, LayoutOrder = 2, ZIndex = 23 })
+			local need = Config.Rarities[Config.RebirthNeed(n)]
+			text(area, { Text = Config.T("rebirthNeed", Config.T("r_" .. need.key)), TextSize = 16, LayoutOrder = 3, ZIndex = 23, TextColor3 = need.color:Lerp(INK, 0.3) })
+			local b = button(area, Config.T("rebirthGo"), Color3.fromRGB(255, 160, 230), 200)
+			b.LayoutOrder = 4
+			b.ZIndex = 23
+			goBtn = b
+			b.Activated:Connect(function()
+				local remote = Remotes:WaitForChild("Rebirth") :: RemoteEvent
+				remote:FireServer()
+				closeModal()
+			end)
+		end, refresh)
+		refresh()
+	end
+	bReb.Activated:Connect(openRebirth)
 
 	local function openStyle()
 		local skinButtons: { [string]: TextButton } = {}
@@ -958,6 +1038,67 @@ function HUD.start(Flight, Interact, audio)
 		bountyText.Visible = player:GetAttribute("Bounty") == true
 		draftText.Visible = Flight.drafting == true
 
+		-- quests
+		local tutStep = num("TutStep")
+		if tutStep > 0 then
+			local stat = player:GetAttribute("TutStat")
+			qTitle.Text = Config.T("questTitle") .. " " .. tutStep .. "/" .. #Config.Tutorial
+			qLines[1].Text = "▶ " .. Config.T("tut_" .. tostring(stat)) .. "  " .. math.floor(num("TutP")) .. "/" .. math.floor(num("TutN"))
+			qLines[1].TextColor3 = INK
+			qLines[1].Visible = true
+			for i = 2, 4 do
+				qLines[i].Visible = false
+			end
+		else
+			qTitle.Text = Config.T("dailyTitle")
+			local raw = player:GetAttribute("Daily")
+			local parts = if typeof(raw) == "string" and raw ~= "" then string.split(raw, ",") else {}
+			for i = 1, 3 do
+				local q = parts[i] and string.split(parts[i], ":")
+				local l = qLines[i]
+				if q and #q == 4 then
+					local done = q[4] == "1"
+					l.Text = (if done then "✓ " else "• ") .. Config.T("q_" .. q[1]) .. "  " .. q[2] .. "/" .. q[3]
+					l.TextColor3 = if done then GREEN else INK
+					l.Visible = true
+				else
+					l.Visible = false
+				end
+			end
+			qLines[4].Visible = true
+			qLines[4].Text = if player:GetAttribute("DailyChest") == true then Config.T("chestDone") else Config.T("chestTodo")
+			qLines[4].TextColor3 = MUTE
+		end
+		local playAt = num("PlayNextAt")
+		qPlay.Visible = playAt > 0
+		if playAt > 0 then
+			qPlay.Text = Config.T("playNext", Config.Clock(playAt - os.time()))
+		end
+		qLounge.Visible = player:GetAttribute("Lounging") == true
+		local safeLeft = num("SafeUntil") - t
+		qSafe.Visible = safeLeft > 0
+		if safeLeft > 0 then
+			qSafe.Text = "🛡 " .. Config.T("safeOn", Config.Clock(safeLeft))
+		end
+		local reb = num("Rebirths")
+		bReb.Text = if reb > 0 then Config.T("btnRebirth") .. " " .. reb else Config.T("btnRebirth")
+
+		-- weekly breed + party countdown
+		local wb = workspace:GetAttribute("WeeklyBreed")
+		local wline = if typeof(wb) == "string" then Config.T("weeklyBreed", Config.T("b_" .. wb)) else ""
+		if workspace:GetAttribute("Party") == true then
+			local pe = workspace:GetAttribute("PartyEnds")
+			wline ..= "  ·  " .. Config.T("partyNow", Config.Clock((if typeof(pe) == "number" then pe else os.time()) - os.time()))
+			weekText.TextColor3 = if math.floor(os.clock() * 2) % 2 == 0 then TAXI else Color3.fromRGB(255, 140, 230)
+		else
+			local pn = workspace:GetAttribute("PartyNext")
+			if typeof(pn) == "number" then
+				wline ..= "  ·  " .. Config.T("partyNext", Config.Clock(pn - os.time()))
+			end
+			weekText.TextColor3 = PAPER
+		end
+		weekText.Text = wline
+
 		-- world boss banner
 		local bs = workspace:GetAttribute("BossState")
 		local bk = workspace:GetAttribute("BossKey")
@@ -1026,6 +1167,22 @@ function HUD.start(Flight, Interact, audio)
 			tgt = Layout.plotSpawn(plot)
 		elseif rs == "active" or rs == "warning" then
 			tgt = Layout.CAGE
+		elseif tutStep > 0 and s.ready and (player:GetAttribute("TutStat") == "eat" or player:GetAttribute("TutStat") == "recruit" or player:GetAttribute("TutStat") == "defeat") then
+			local stat = player:GetAttribute("TutStat")
+			local folderName = if stat == "eat" then "Food" elseif stat == "recruit" then "Wild" else "Creatures"
+			local f = workspace:FindFirstChild(folderName)
+			local bestD = math.huge
+			if f then
+				for _, m in f:GetChildren() do
+					local pp = if m:IsA("Model") then m.PrimaryPart elseif m:IsA("BasePart") then m else nil
+					if pp and (pp.Position - s.pos).Magnitude < bestD then
+						bestD = (pp.Position - s.pos).Magnitude
+						tgt = pp.Position
+					end
+				end
+			end
+		elseif tutStep > 0 and player:GetAttribute("TutStat") == "hatch" and typeof(plot) == "number" then
+			tgt = Layout.plotSpawn(plot)
 		elseif bs == "active" or bs == "warning" then
 			local bp = workspace:GetAttribute("BossPos")
 			tgt = if typeof(bp) == "Vector3" then bp else nil

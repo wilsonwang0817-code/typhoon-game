@@ -64,6 +64,9 @@
         },
         "Talent": {
           "$className": "RemoteEvent"
+        },
+        "Rebirth": {
+          "$className": "RemoteEvent"
         }
       }
     },

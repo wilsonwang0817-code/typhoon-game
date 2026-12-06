@@ -522,6 +522,35 @@ function PlayerService.dropCarried(player: Player)
 	Net.toast(player, "tDropped")
 end
 
+-- Progress for tutorial / daily quests.
+function PlayerService.track(player: Player, stat: string, n: number)
+	if deps.Quest then
+		deps.Quest.track(player, stat, n)
+	end
+end
+
+-- Reward eggs go into the vault; if it's full they go to your feet; otherwise coins instead.
+function PlayerService.giveEgg(player: Player, key: string)
+	local plot = PlayerService.plotOf(player)
+	if plot and deps.Vault and deps.Vault.store(plot, key) then
+		Net.toast(player, "tVaultStored", "c_" .. key, Config.Clock(deps.Vault.hatchTime(key)))
+		return
+	end
+	if PlayerService.canCarry(player) then
+		PlayerService.pickUpEgg(player, key)
+		Net.toast(player, "tEggGift", "c_" .. key)
+		return
+	end
+	local info = Config.EggInfo(key)
+	local v = Config.Rarities[info and info.eggMax or 3].price
+	PlayerService.addCoins(player, v)
+	Net.toast(player, "tEggCoins", Config.Short(v))
+end
+
+function PlayerService.isSafe(player: Player): boolean
+	return attrN(player, "SafeUntil", 0) > now()
+end
+
 function PlayerService.damageVault(player: Player, pos: Vector3, radius: number, amount: number): boolean
 	return deps.Vault ~= nil and deps.Vault.damage(player, pos, radius, amount)
 end
@@ -540,7 +569,7 @@ end
 -- Who `attacker` may hit: thieves carrying birds or eggs, anyone inside the attacker's coop,
 -- anyone grabbing a boss egg, and whoever wears the bounty crown.
 function PlayerService.canHit(attacker: Player, other: Player): boolean
-	if attacker == other then
+	if attacker == other or PlayerService.isSafe(attacker) or PlayerService.isSafe(other) then
 		return false
 	end
 	local r = PlayerService.getRoot(other)
@@ -626,6 +655,9 @@ function PlayerService.hit(player: Player, kind: string, dir: Vector3?, attacker
 	if deps.Boss then
 		deps.Boss.interrupt(player)
 	end
+	if attacker then
+		PlayerService.track(attacker, "hitPlayer", 1)
+	end
 	Net.hit(player, kind, dir)
 	PlayerService.dropCarried(player)
 	-- coins are your health: lose some (scattered on the ground), knocked out at zero
@@ -665,6 +697,9 @@ end
 ------------------------------------------------------------------ interactions
 -- New players and much smaller coops can't be robbed (birds or eggs).
 function PlayerService.isProtected(owner: Player, thief: Player): boolean
+	if PlayerService.isSafe(owner) or PlayerService.isSafe(thief) then
+		return true
+	end
 	local ownerInc = attrN(owner, "Income", 0)
 	return ownerInc < Config.ProtectIncome or ownerInc * Config.ProtectRatio < attrN(thief, "Income", 0)
 end
@@ -694,6 +729,7 @@ local function onSteal(player: Player, m: Model)
 	end
 	PlayerService.pickUp(player, rec, { userId = owner.UserId, plot = plot, slot = slot })
 	Net.toast(player, "tStole", rec)
+	PlayerService.track(player, "steal", 1)
 	Net.toast(owner, "tStolenFrom", player.DisplayName, rec)
 	PlayerService.say(player, "YOINK!", Color3.fromRGB(255, 107, 61))
 end
@@ -795,6 +831,7 @@ local function onUpgrade(player: Player, key: any)
 	PlayerService.addCoins(player, -cost)
 	player:SetAttribute("Up_" .. key, lv + 1)
 	Net.toast(player, "tUpgraded")
+	PlayerService.track(player, "upgrade", 1)
 	local plot = PlayerService.plotOf(player)
 	if plot then
 		refreshSign(plot)
@@ -919,6 +956,11 @@ local function saveData(player: Player)
 		pts = attrN(player, "TalentPts", 0),
 		tal = {},
 		bosses = attrN(player, "BossKills", 0),
+		rebirths = attrN(player, "Rebirths", 0),
+		quest = if deps.Quest then deps.Quest.serialize(player) else nil,
+		lastSeen = os.time(),
+		income = attrN(player, "Income", 0),
+		safeLeft = math.max(0, attrN(player, "SafeUntil", 0) - now()),
 	}
 	for _, t in Config.Talents do
 		data.tal[t.key] = attrN(player, "Tal_" .. t.key, 0)
@@ -951,6 +993,50 @@ local function saveData(player: Player)
 end
 PlayerService.save = saveData
 
+------------------------------------------------------------------ rebirth
+local function onRebirth(player: Player)
+	local n = attrN(player, "Rebirths", 0)
+	if n >= Config.Rebirth.max then
+		return
+	end
+	local cost = Config.RebirthCost(n)
+	local need = Config.RebirthNeed(n)
+	local plot = PlayerService.plotOf(player)
+	local cp = plot and coops[plot]
+	if not plot or not cp then
+		return
+	end
+	local has = false
+	for _, rec in cp.slots do
+		local b = Config.Breeds[rec.b]
+		if b and b.rarity >= need then
+			has = true
+		end
+	end
+	if attrN(player, "Coins", 0) < cost or not has then
+		Net.toast(player, "tRebirthNo")
+		return
+	end
+	for slot in cp.slots do
+		removeBird(plot, slot)
+	end
+	PlayerService.dropCarried(player)
+	player:SetAttribute("Coins", 0)
+	PlayerService.addCoins(player, Config.Rebirth.startCoins * (n + 1))
+	for _, u in Config.Upgrades do
+		player:SetAttribute("Up_" .. u.key, 0)
+	end
+	player:SetAttribute("Rebirths", n + 1)
+	cp.bank = 0
+	refreshSign(plot)
+	saveData(player)
+	for _, p in Players:GetPlayers() do
+		Net.toast(p, "tRebirthAll", player.DisplayName, n + 1)
+	end
+	PlayerService.say(player, "REBIRTH!", Color3.fromRGB(255, 120, 220))
+end
+
+
 local function onPlayerAdded(player: Player)
 	state[player] = { carry = {}, invUntil = os.clock() + 3, sellConfirm = {}, fullToast = 0 }
 	local data = loadData(player)
@@ -966,6 +1052,34 @@ local function onPlayerAdded(player: Player)
 	player:SetAttribute("XP", math.max(0, tonumber(data.xp) or 0))
 	player:SetAttribute("TalentPts", math.max(0, math.floor(tonumber(data.pts) or 0)))
 	player:SetAttribute("BossKills", math.max(0, math.floor(tonumber(data.bosses) or 0)))
+	player:SetAttribute("Rebirths", math.clamp(math.floor(tonumber(data.rebirths) or 0), 0, Config.Rebirth.max))
+	-- brand new players get a grace period; returning ones keep what's left of theirs
+	local isNew = data.coins == nil
+	local safe = if isNew then Config.NewPlayerSafe else math.max(0, tonumber(data.safeLeft) or 0)
+	player:SetAttribute("SafeUntil", now() + safe)
+	if deps.Quest then
+		deps.Quest.load(player, data.quest)
+		if data.quest == nil and not isNew then
+			deps.Quest.skipTutorial(player)
+		end
+	end
+	-- offline earnings
+	local seen = tonumber(data.lastSeen)
+	local inc = tonumber(data.income) or 0
+	if seen and inc > 0 then
+		local O = Config.Offline
+		local cap = (if player:GetAttribute("VIP") then O.vipCapHours else O.capHours) * 3600
+		local secs = math.clamp(os.time() - seen, 0, cap)
+		local earned = math.floor(inc * secs * O.rate)
+		if earned > 0 then
+			player:SetAttribute("Coins", attrN(player, "Coins", 0) + earned)
+			task.delay(6, function()
+				if player.Parent then
+					Net.toast(player, "tOffline", Config.Clock(secs), Config.Short(earned))
+				end
+			end)
+		end
+	end
 	for _, t in Config.Talents do
 		local v = if typeof(data.tal) == "table" then tonumber(data.tal[t.key]) else 0
 		player:SetAttribute("Tal_" .. t.key, math.clamp(math.floor(v or 0), 0, t.max))
@@ -1141,6 +1255,7 @@ local function tickIncome()
 				inc += Config.Income(rec)
 			end
 			inc *= 1 + Config.DexBonus * attrN(owner, "DexCount", 0)
+			inc *= 1 + Config.Rebirth.incomePer * attrN(owner, "Rebirths", 0)
 			if owner:GetAttribute("VIP") then
 				inc *= Config.VIPMult
 			end
@@ -1178,6 +1293,7 @@ local function tickDeposit()
 							c.model:Destroy()
 							local secs = left or deps.Vault.hatchTime(c.egg)
 							Net.toast(player, "tVaultStored", "c_" .. c.egg, Config.Clock(secs))
+						PlayerService.track(player, "storeEgg", 1)
 							PlayerService.say(player, "SAFE!", Color3.fromRGB(255, 220, 90))
 							player:SetAttribute("EggCount", math.max(0, attrN(player, "EggCount", 0) - 1))
 						else
@@ -1191,6 +1307,7 @@ local function tickDeposit()
 						c.model:Destroy()
 						placeBird(plot, slot, c.rec)
 						Net.toast(player, "tDeposit", c.rec)
+						PlayerService.track(player, "deposit", 1)
 						PlayerService.say(player, "HOME!", Color3.fromRGB(120, 230, 140))
 					else
 						table.insert(keep, c)
@@ -1235,6 +1352,8 @@ function PlayerService.start(services: any)
 	local coo = R:WaitForChild("Coo") :: RemoteEvent
 	interact.OnServerEvent:Connect(onInteract)
 	upgrade.OnServerEvent:Connect(onUpgrade)
+	local rebirth = R:WaitForChild("Rebirth") :: RemoteEvent
+	rebirth.OnServerEvent:Connect(onRebirth)
 	local talent = R:WaitForChild("Talent") :: RemoteEvent
 	talent.OnServerEvent:Connect(onTalent)
 	local setLook = R:WaitForChild("SetLook") :: RemoteEvent
