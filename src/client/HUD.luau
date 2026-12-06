@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Layout = require(Shared:WaitForChild("Layout"))
+local PigeonModel = require(Shared:WaitForChild("PigeonModel"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -214,6 +215,7 @@ function HUD.start(Flight, Interact, audio)
 	staBack.LayoutOrder = 2
 	local carryText = text(status, { TextSize = 15, LayoutOrder = 2 })
 	local coopText = text(status, { TextSize = 15, LayoutOrder = 3, TextColor3 = MUTE })
+	local atkText = text(status, { TextSize = 14, LayoutOrder = 4, TextColor3 = Color3.fromRGB(60, 110, 170) })
 
 	-- left: menu buttons
 	local menu = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.45, 0), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY }, gui)
@@ -231,6 +233,8 @@ function HUD.start(Flight, Interact, audio)
 	bGuards.LayoutOrder = 3
 	local bDex = button(menu, Config.T("btnDex"), Color3.fromRGB(200, 180, 255), 150)
 	bDex.LayoutOrder = 6
+	local bStyle = button(menu, Config.T("btnStyle"), Color3.fromRGB(255, 225, 160), 150)
+	bStyle.LayoutOrder = 7
 
 	-- objective arrow (home when carrying, cage during a raid)
 	local arrow = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(80, 70), Visible = false }, gui)
@@ -498,6 +502,92 @@ function HUD.start(Flight, Interact, audio)
 	end
 	bDex.Activated:Connect(openDex)
 
+	local function openStyle()
+		local skinButtons: { [string]: TextButton } = {}
+		local hatButtons: { [string]: TextButton } = {}
+		local function current(): (string, string)
+			local sk = player:GetAttribute("Skin")
+			local h = player:GetAttribute("Hat")
+			return if typeof(sk) == "string" then sk else "", if typeof(h) == "string" then h else ""
+		end
+		local function hasLegend(): boolean
+			local raw = player:GetAttribute("Dex")
+			if typeof(raw) ~= "string" then
+				return false
+			end
+			for _, k in string.split(raw, ",") do
+				local br = Config.Breeds[string.split(k, "|")[1]]
+				if br and br.rarity >= 5 then
+					return true
+				end
+			end
+			return false
+		end
+		local function refresh()
+			local sk, h = current()
+			for key, b in skinButtons do
+				b.BackgroundColor3 = if key == sk or (sk == "" and key == "street|") then TAXI else Color3.fromRGB(244, 247, 250)
+			end
+			for key, b in hatButtons do
+				local locked = key == "crown" and not hasLegend()
+				b.BackgroundColor3 = if key == h then TAXI elseif locked then Color3.fromRGB(225, 228, 232) else Color3.fromRGB(244, 247, 250)
+			end
+		end
+		local function send(skin: string, hat: string)
+			local remote = Remotes:WaitForChild("SetLook") :: RemoteEvent
+			remote:FireServer(skin, hat)
+		end
+		openModal(Config.T("styleTitle"), nil, function(area)
+			text(area, { Text = Config.T("styleSkins"), TextSize = 16, LayoutOrder = 1, ZIndex = 23 }, UDim.new(1, 0))
+			local sf = scroller(area, 170)
+			sf.LayoutOrder = 2
+			new("UIGridLayout", { CellSize = UDim2.fromOffset(120, 44), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
+			local keys = { "street|" }
+			local raw = player:GetAttribute("Dex")
+			if typeof(raw) == "string" and raw ~= "" then
+				for _, k in string.split(raw, ",") do
+					if k ~= "street|" then
+						table.insert(keys, k)
+					end
+				end
+			end
+			for i, k in keys do
+				local parts = string.split(k, "|")
+				local rec = { b = parts[1], m = parts[2] or "" }
+				if Config.Breeds[rec.b] then
+					local rar = Config.Rarities[Config.Breeds[rec.b].rarity]
+					local b = new("TextButton", { Text = Config.Name(rec), TextWrapped = true, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = INK, LayoutOrder = i, ZIndex = 23 }, sf)
+					corner(b, 10)
+					new("UIStroke", { Color = rar.color, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+					skinButtons[k] = b
+					b.Activated:Connect(function()
+						local _, h = current()
+						send(if k == "street|" then "" else k, h)
+					end)
+				end
+			end
+			text(area, { Text = Config.T("styleHats"), TextSize = 16, LayoutOrder = 3, ZIndex = 23 }, UDim.new(1, 0))
+			local hf = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 4, ZIndex = 22 }, area)
+			new("UIGridLayout", { CellSize = UDim2.fromOffset(120, 40), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, hf)
+			for i, h in PigeonModel.HATS do
+				local b = new("TextButton", { Text = Config.T("hat_" .. h), Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = INK, LayoutOrder = i, ZIndex = 23 }, hf)
+				corner(b, 10)
+				stroke(b)
+				hatButtons[h] = b
+				b.Activated:Connect(function()
+					if h == "crown" and not hasLegend() then
+						showToast(Config.T("crownLocked"), 2.5)
+						return
+					end
+					local sk = current()
+					send(sk, h)
+				end)
+			end
+		end, refresh)
+		refresh()
+	end
+	bStyle.Activated:Connect(openStyle)
+
 	local function openBreeding()
 		local chosen: { number } = {}
 		local slotButtons: { [number]: TextButton } = {}
@@ -612,21 +702,27 @@ function HUD.start(Flight, Interact, audio)
 		remote:FireServer()
 	end)
 
-	openModal(Config.T("welcomeTitle"), Config.T("welcomeBody") .. "\n\n" .. Config.T("welcomeKeys"), nil, nil)
+	openModal(Config.T("welcomeTitle"), Config.T("welcomeBody") .. "\n\n" .. (if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then Config.T("touchHint") else Config.T("welcomeKeys")), nil, nil)
 
-	-- touch joystick
-	if UserInputService.TouchEnabled then
-		local pad = new("Frame", { Size = UDim2.fromOffset(150, 150), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -24), BackgroundColor3 = PAPER, BackgroundTransparency = 0.5 }, gui)
-		corner(pad, 75)
+	-- touch controls: joystick on the left, action buttons on the right
+	local touchUI = UserInputService.TouchEnabled
+	local dartBtn: TextButton? = nil
+	local gustBtn: TextButton? = nil
+	if touchUI then
+		menu.Position = UDim2.new(0, 12, 0.36, 0)
+		toast.AnchorPoint = Vector2.new(0.5, 0.5)
+		toast.Position = UDim2.new(0.5, 0, 0.6, 0)
+		local pad = new("Frame", { Size = UDim2.fromOffset(170, 170), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -24), BackgroundColor3 = PAPER, BackgroundTransparency = 0.5 }, gui)
+		corner(pad, 85)
 		stroke(pad)
 		addScale(pad)
-		local knob = new("Frame", { Size = UDim2.fromOffset(60, 60), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = TAXI }, pad)
-		corner(knob, 30)
+		local knob = new("Frame", { Size = UDim2.fromOffset(66, 66), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = TAXI }, pad)
+		corner(knob, 33)
 		local active: InputObject? = nil
 		local function update(input: InputObject)
 			local c = pad.AbsolutePosition + pad.AbsoluteSize / 2
 			local d = Vector2.new(input.Position.X, input.Position.Y) - c
-			local m = 60 * uiScale
+			local m = 66 * uiScale
 			if d.Magnitude > m then
 				d = d.Unit * m
 			end
@@ -651,6 +747,53 @@ function HUD.start(Flight, Interact, audio)
 				Flight.touchMove = Vector2.zero
 			end
 		end)
+
+		local cluster = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromOffset(300, 230) }, gui)
+		addScale(cluster)
+		-- name, label key, x, y, size, colour
+		local layout = {
+			{ "flap", "btnFlap", 300 - 110, 230 - 110, 104, TAXI },
+			{ "dive", "btnDive", 300 - 110, 230 - 178, 62, Color3.fromRGB(150, 205, 255) },
+			{ "peck", "btnPeck", 300 - 186, 230 - 92, 70, Color3.fromRGB(255, 170, 120) },
+			{ "dart", "btnDart", 300 - 250, 230 - 150, 62, Color3.fromRGB(200, 230, 255) },
+			{ "gust", "btnGust", 300 - 186, 230 - 170, 62, Color3.fromRGB(190, 240, 210) },
+			{ "drop", "btnDrop", 300 - 260, 230 - 74, 56, PAPER },
+			{ "grab", "btnInteract", 300 - 250, 230 - 222, 56, Color3.fromRGB(140, 230, 150) },
+			{ "coo", "btnCoo", 300 - 120, 230 - 230, 50, PAPER },
+		}
+		for _, l in layout do
+			local b = new("TextButton", {
+				Text = Config.T(l[2]),
+				Font = Enum.Font.GothamBold,
+				TextSize = if l[5] > 80 then 20 else 14,
+				TextColor3 = INK,
+				TextWrapped = true,
+				BackgroundColor3 = l[6],
+				BackgroundTransparency = 0.1,
+				Position = UDim2.fromOffset(l[3], l[4]),
+				Size = UDim2.fromOffset(l[5], l[5]),
+				AutoButtonColor = true,
+			}, cluster)
+			corner(b, l[5] // 2)
+			stroke(b)
+			local name = l[1]
+			b.MouseButton1Down:Connect(function()
+				Flight.action(name, true)
+			end)
+			b.MouseButton1Up:Connect(function()
+				Flight.action(name, false)
+			end)
+			b.MouseLeave:Connect(function()
+				if name == "flap" or name == "dive" then
+					Flight.action(name, false)
+				end
+			end)
+			if name == "dart" then
+				dartBtn = b
+			elseif name == "gust" then
+				gustBtn = b
+			end
+		end
 	end
 
 	local acc = 0
@@ -664,6 +807,15 @@ function HUD.start(Flight, Interact, audio)
 		end
 		acc = 0
 		local t = workspace:GetServerTimeNow()
+		local darts = math.floor(num("Darts"))
+		local gustLeft = math.max(0, math.ceil(num("GustReadyAt") - t))
+		atkText.Text = Config.T("darts") .. " " .. string.rep("●", darts) .. string.rep("○", math.max(0, Config.Combat.DartCharges - darts)) .. "   " .. Config.T("gust") .. " " .. (if gustLeft > 0 then gustLeft .. "s" else Config.T("ready"))
+		if dartBtn then
+			dartBtn.Text = Config.T("btnDart") .. "\n" .. string.rep("●", darts)
+		end
+		if gustBtn then
+			gustBtn.Text = if gustLeft > 0 then tostring(gustLeft) else Config.T("btnGust")
+		end
 		local coinsNow = num("Coins")
 		coinText.Text = Config.Short(coinsNow)
 		if lastCoins >= 0 and coinsNow > lastCoins then

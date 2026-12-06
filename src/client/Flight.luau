@@ -33,6 +33,7 @@ local st = {
 	pitch = 0,
 	dive = false,
 	ready = false,
+	jab = 0,
 }
 Flight.state = st
 Flight.touchMove = Vector2.zero
@@ -222,6 +223,7 @@ local function peck()
 		return
 	end
 	peckReady = os.clock() + Config.PeckCooldown
+	st.jab = 1
 	local remote = Remotes:WaitForChild("Peck") :: RemoteEvent
 	remote:FireServer()
 	-- little lunge forward
@@ -294,6 +296,7 @@ local function step(dt: number)
 	st.bonkCD = math.max(0, st.bonkCD - dt)
 	st.flapT = math.max(0, st.flapT - dt)
 	st.flapA = math.max(0, st.flapA - dt * 2.2)
+	st.jab = math.max(0, st.jab - dt * 4)
 	local tx, tz = moveInput()
 	local turn = -tx
 	local ctrl = st.stun > 0 and 0.35 or 1
@@ -429,75 +432,106 @@ local function setup(ch: Model)
 	drivePos = ap :: AlignPosition
 	driveRot = ao :: AlignOrientation
 	root = r
-	st.pos = r.Position
-	st.yaw = 0
-	st.mode = "ground"
-	st.vy = 0
-	st.speed = 0
+	if not st.ready then
+		-- first spawn; when only the look changes we keep flying where we were
+		st.pos = r.Position
+		st.yaw = 0
+		st.mode = "ground"
+		st.vy = 0
+		st.speed = 0
+		camPos = st.pos + Vector3.new(0, 8, 18)
+		look = st.pos
+	end
 	st.ready = true
-	camPos = st.pos + Vector3.new(0, 8, 18)
-	look = st.pos
 end
 
-local function bindActions()
-	local B = Enum.UserInputState.Begin
-	local function isUp(s)
-		return s == Enum.UserInputState.End or s == Enum.UserInputState.Cancel
+local function dart()
+	if not root then
+		return
 	end
-	ContextActionService:BindActionAtPriority("PB_Flap", function(_, s)
-		if s == B then
+	local remote = Remotes:WaitForChild("Dart") :: RemoteEvent
+	-- aim where the camera looks, nudged toward the pigeon's facing
+	local dir = (camera.CFrame.LookVector + fwd() * 0.6).Unit
+	remote:FireServer(dir)
+end
+
+local function gust()
+	if not root then
+		return
+	end
+	local remote = Remotes:WaitForChild("Gust") :: RemoteEvent
+	remote:FireServer()
+	-- local shockwave ring
+	local ring = Instance.new("Part")
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CastShadow = false
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Material = Enum.Material.ForceField
+	ring.Color = Color3.fromRGB(190, 235, 255)
+	ring.Size = Vector3.new(0.4, 4, 4)
+	ring.CFrame = CFrame.new(st.pos) * CFrame.Angles(0, 0, math.pi / 2)
+	ring.Parent = camera
+	local TweenService = game:GetService("TweenService")
+	TweenService:Create(ring, TweenInfo.new(0.35), { Size = Vector3.new(0.4, Config.Combat.GustRadius * 2, Config.Combat.GustRadius * 2), Transparency = 1 }):Play()
+	game:GetService("Debris"):AddItem(ring, 0.4)
+	st.flapA = 1
+end
+
+-- One entry point for keyboard, gamepad and the on-screen touch buttons.
+function Flight.action(name: string, down: boolean)
+	if name == "flap" then
+		if down then
 			flapPressed = true
-			flapHeld = true
-		elseif isUp(s) then
-			flapHeld = false
 		end
-		return Enum.ContextActionResult.Sink
-	end, true, 3000, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
-	ContextActionService:BindActionAtPriority("PB_Dive", function(_, s)
-		if s == B then
-			diveHeld = true
-		elseif isUp(s) then
-			diveHeld = false
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, 3000, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL2)
-	ContextActionService:BindActionAtPriority("PB_Poop", function(_, s)
-		if s == B then
-			poop()
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, 3000, Enum.KeyCode.F, Enum.KeyCode.ButtonR1)
-	ContextActionService:BindActionAtPriority("PB_Peck", function(_, s)
-		if s == B then
-			peck()
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, 3000, Enum.KeyCode.R, Enum.KeyCode.ButtonB)
-	ContextActionService:BindActionAtPriority("PB_Interact", function(_, s)
-		if s == B and Flight.onInteract then
+		flapHeld = down
+	elseif name == "dive" then
+		diveHeld = down
+	elseif not down then
+		return
+	elseif name == "drop" then
+		poop()
+	elseif name == "peck" then
+		peck()
+	elseif name == "dart" then
+		dart()
+	elseif name == "gust" then
+		gust()
+	elseif name == "grab" then
+		if Flight.onInteract then
 			Flight.onInteract()
 		end
-		return Enum.ContextActionResult.Sink
-	end, true, 3000, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
-	ContextActionService:BindActionAtPriority("PB_Coo", function(_, s)
-		if s == B then
-			local cooRemote = Remotes:WaitForChild("Coo") :: RemoteEvent
-			cooRemote:FireServer()
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, 3000, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
-	ContextActionService:SetTitle("PB_Flap", Config.T("btnFlap"))
-	ContextActionService:SetTitle("PB_Dive", Config.T("btnDive"))
-	ContextActionService:SetTitle("PB_Poop", Config.T("btnDrop"))
-	ContextActionService:SetTitle("PB_Interact", Config.T("btnInteract"))
-	ContextActionService:SetTitle("PB_Peck", Config.T("btnPeck"))
-	ContextActionService:SetPosition("PB_Peck", UDim2.new(1, -310, 1, -225))
-	ContextActionService:SetTitle("PB_Coo", Config.T("btnCoo"))
-	ContextActionService:SetPosition("PB_Flap", UDim2.new(1, -120, 1, -130))
-	ContextActionService:SetPosition("PB_Dive", UDim2.new(1, -210, 1, -80))
-	ContextActionService:SetPosition("PB_Poop", UDim2.new(1, -220, 1, -175))
-	ContextActionService:SetPosition("PB_Coo", UDim2.new(1, -120, 1, -225))
-	ContextActionService:SetPosition("PB_Interact", UDim2.new(1, -310, 1, -130))
+	elseif name == "coo" then
+		local cooRemote = Remotes:WaitForChild("Coo") :: RemoteEvent
+		cooRemote:FireServer()
+	end
+end
+
+local BINDS = {
+	{ "flap", Enum.KeyCode.Space, Enum.KeyCode.ButtonA },
+	{ "dive", Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL2 },
+	{ "drop", Enum.KeyCode.F, Enum.KeyCode.ButtonR1 },
+	{ "peck", Enum.KeyCode.R, Enum.KeyCode.ButtonB },
+	{ "dart", Enum.KeyCode.T, Enum.KeyCode.ButtonR2 },
+	{ "gust", Enum.KeyCode.G, Enum.KeyCode.ButtonL1 },
+	{ "grab", Enum.KeyCode.E, Enum.KeyCode.ButtonX },
+	{ "coo", Enum.KeyCode.Q, Enum.KeyCode.ButtonY },
+}
+
+local function bindActions()
+	for _, b in BINDS do
+		local name = b[1]
+		-- touch buttons are drawn by the HUD (Roblox's own ones need a Humanoid)
+		ContextActionService:BindActionAtPriority("PB_" .. name, function(_, s)
+			if s == Enum.UserInputState.Begin then
+				Flight.action(name, true)
+			elseif s == Enum.UserInputState.End or s == Enum.UserInputState.Cancel then
+				Flight.action(name, false)
+			end
+			return Enum.ContextActionResult.Sink
+		end, false, 3000, b[2], b[3])
+	end
 end
 
 function Flight.start()
@@ -555,6 +589,13 @@ function Flight.start()
 	hitRemote.OnClientEvent:Connect(function(kind: string, dir: Vector3?)
 		if kind == "splat" then
 			st.stun = math.max(st.stun, 0.5)
+			return
+		elseif kind == "bounce" then
+			-- dive bomb landed: pop back up, keep control
+			st.mode = "air"
+			st.vy = 20
+			st.speed *= 0.6
+			Flight.shake(0.7)
 			return
 		end
 		st.mode = "air"

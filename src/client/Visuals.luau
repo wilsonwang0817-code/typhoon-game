@@ -114,7 +114,17 @@ end
 
 ------------------------------------------------------------------ wings
 type Joint = { w: Weld, base: CFrame }
-type Anim = { last: Vector3, phase: number, joints: { [string]: Joint }, rainbow: { BasePart }?, scale: number }
+type Anim = {
+	last: Vector3,
+	phase: number,
+	joints: { [string]: Joint },
+	rainbow: { BasePart }?,
+	scale: number,
+	walk: number,
+	idleAt: number,
+	idleKind: string,
+	idleT: number,
+}
 local anims: { [Model]: Anim } = {}
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -126,6 +136,9 @@ local BASE = {
 	HandR = CFrame.new(PigeonModel.ARM / 2, 0, 0.05),
 	PrimL = CFrame.new(-PigeonModel.HAND / 2, 0, 0.08),
 	PrimR = CFrame.new(PigeonModel.HAND / 2, 0, 0.08),
+	HeadJoint = PigeonModel.HEAD,
+	LegL = PigeonModel.HIP.L,
+	LegR = PigeonModel.HIP.R,
 }
 
 local function setup(m: Model): Anim?
@@ -142,7 +155,17 @@ local function setup(m: Model): Anim?
 			joints[name] = { w = w, base = CFrame.new(base.Position * scale) * base.Rotation }
 		end
 	end
-	local a: Anim = { last = root.Position, phase = math.random() * 6, joints = joints, rainbow = nil, scale = scale }
+	local a: Anim = {
+		last = root.Position,
+		phase = math.random() * 6,
+		joints = joints,
+		rainbow = nil,
+		scale = scale,
+		walk = 0,
+		idleAt = os.clock() + math.random() * 4,
+		idleKind = "",
+		idleT = 0,
+	}
 	if m:GetAttribute("Rainbow") then
 		local parts = {}
 		for _, n in { "Body", "Head", "ArmL", "ArmR", "HandPartL", "HandPartR", "Tail" } do
@@ -205,6 +228,63 @@ local function pose(a: Anim, mode: string, flapping: boolean, diving: boolean, b
 	apply("WingR", -armY, -armR + bankR, armT, Vector3.new(-off.X, off.Y, off.Z))
 	apply("HandR", -handY, -handR, 0, ZERO)
 	apply("PrimR", -primY, -primR, 0, ZERO)
+end
+
+-- Legs and head: stepping + pigeon head-bob when walking, pecking / looking around when idle,
+-- legs tucked back in flight. jab > 0 = the local player just pecked.
+local function body(a: Anim, mode: string, speed: number, dt: number, jab: number)
+	local legL, legR = 0, 0
+	local headZ, headY, headPitch, headYaw = 0, 0, 0, 0
+	local now = os.clock()
+	if mode ~= "ground" then
+		-- feet swing back under the tail (positive X rotation would bring them forward)
+		legL, legR = -1.15, -1.15
+		headPitch = 0.1
+	elseif speed > 1 then
+		a.walk += dt * (4 + speed * 0.55)
+		local sw = math.sin(a.walk)
+		legL, legR = sw * 0.6, -sw * 0.6
+		-- pigeons thrust the head forward then hold it while the body catches up
+		headZ = -0.28 * math.max(0, math.sin(a.walk * 2))
+		headY = 0.04 * math.cos(a.walk * 2)
+	else
+		if now >= a.idleAt then
+			a.idleAt = now + 1.5 + math.random() * 3.5
+			local r = math.random()
+			a.idleKind = if r < 0.45 then "peck" elseif r < 0.8 then "look" else "tilt"
+			a.idleT = 0
+		end
+		a.idleT += dt
+		if a.idleKind == "peck" and a.idleT < 0.9 then
+			local k = math.sin(math.min(1, a.idleT / 0.3) * math.pi) * (if a.idleT < 0.3 then 1 elseif a.idleT < 0.6 then math.sin((a.idleT - 0.3) / 0.3 * math.pi) else 0)
+			headPitch = -0.9 * k
+			headZ = -0.25 * k
+			headY = -0.35 * k
+		elseif a.idleKind == "look" and a.idleT < 1.6 then
+			headYaw = math.sin(a.idleT / 1.6 * math.pi) * 0.7 * (if a.idleAt % 2 > 1 then 1 else -1)
+		elseif a.idleKind == "tilt" and a.idleT < 1.2 then
+			headYaw = 0
+			headPitch = 0.15 * math.sin(a.idleT / 1.2 * math.pi)
+		end
+	end
+	if jab > 0 then
+		local k = math.sin((1 - jab) * math.pi)
+		headZ = -0.55 * k
+		headPitch = -0.5 * k
+	end
+	local k = math.min(1, dt * 18)
+	local j = a.joints.LegL
+	if j then
+		j.w.C0 = j.w.C0:Lerp(j.base * CFrame.Angles(legL, 0, 0), k)
+	end
+	j = a.joints.LegR
+	if j then
+		j.w.C0 = j.w.C0:Lerp(j.base * CFrame.Angles(legR, 0, 0), k)
+	end
+	j = a.joints.HeadJoint
+	if j then
+		j.w.C0 = j.w.C0:Lerp(j.base * CFrame.new(0, headY * a.scale, headZ * a.scale) * CFrame.Angles(headPitch, headYaw, 0), math.min(1, dt * 22))
+	end
 end
 
 ------------------------------------------------------------------ name tags
@@ -278,14 +358,17 @@ function Visuals.start(Flight)
 			if m == player.Character then
 				local s = Flight.state
 				pose(a, s.mode, s.flapA > 0 or (s.mode == "air" and s.vy > 6), s.dive, s.bank, dt)
+				body(a, s.mode, math.abs(s.speed), dt, s.jab or 0)
 			elseif m.Name == "Carried" then
 				pose(a, "air", true, false, 0, dt * 0.8)
+				body(a, "air", 0, dt, 0)
 			else
 				local hit = workspace:Raycast(pos, Vector3.new(0, -2.6 * a.scale, 0), rayParams)
 				local horiz = Vector3.new(vel.X, 0, vel.Z).Magnitude
 				local still = horiz < 2 and math.abs(vel.Y) < 2
 				local mode = if root.Anchored then ((still and (hit ~= nil or m.Name ~= "Creature")) and "ground" or "air") else ((hit and horiz < 30 and math.abs(vel.Y) < 4) and "ground" or "air")
 				pose(a, mode, vel.Y > 3 or (mode == "air" and horiz < 26), vel.Y < -25, 0, dt)
+				body(a, mode, horiz, dt, 0)
 			end
 			if a.rainbow then
 				for i, p in a.rainbow do

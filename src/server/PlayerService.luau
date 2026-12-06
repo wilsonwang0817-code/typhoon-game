@@ -556,11 +556,24 @@ local function onLock(player: Player)
 end
 
 ------------------------------------------------------------------ spawning / data
-local function spawnPigeon(player: Player)
-	if player.Character then
-		player.Character:Destroy()
+local function lookOf(player: Player): (string, string, string)
+	local skin = player:GetAttribute("Skin")
+	local hat = player:GetAttribute("Hat")
+	local b, m = "street", ""
+	if typeof(skin) == "string" and skin ~= "" then
+		local parts = string.split(skin, "|")
+		if Config.Breeds[parts[1]] then
+			b = parts[1]
+			m = parts[2] or ""
+		end
 	end
-	local model = PigeonModel.build({ breed = "street" })
+	return b, m, if typeof(hat) == "string" then hat else ""
+end
+
+local function spawnPigeon(player: Player, at: CFrame?)
+	local old = player.Character
+	local b, m, hat = lookOf(player)
+	local model = PigeonModel.build({ breed = b, mutation = m, hat = hat })
 	model.Name = player.Name
 	local root = model.PrimaryPart :: BasePart
 	local att = Instance.new("Attachment")
@@ -580,13 +593,48 @@ local function spawnPigeon(player: Player)
 	ao.Parent = root
 	local plot = PlayerService.plotOf(player)
 	local pos = if plot then Layout.plotSpawn(plot) else (Layout.NEST + Vector3.new(math.random(-8, 8), 0, math.random(-6, 6)))
-	local cf = CFrame.new(pos)
+	local cf = at or CFrame.new(pos)
 	model:PivotTo(cf)
 	ap.Position = cf.Position
 	ao.CFrame = cf.Rotation
 	model.Parent = workspace
 	root:SetNetworkOwner(player)
+	-- carried pigeons move over to the new body
+	local s = state[player]
+	if s then
+		for _, c in s.carry do
+			local cr = c.model.PrimaryPart
+			local w = cr and cr:FindFirstChildOfClass("Weld")
+			if w then
+				w.Part0 = root
+			end
+		end
+	end
 	player.Character = model
+	if old then
+		old:Destroy()
+	end
+end
+
+local function canWear(player: Player, skin: string, hat: string): boolean
+	if not table.find(PigeonModel.HATS, hat) then
+		return false
+	end
+	local dex = dexList(player)
+	if skin ~= "" and skin ~= "street|" and not table.find(dex, skin) then
+		return false
+	end
+	if hat == "crown" then
+		-- crown: own any legendary or mythic pigeon at least once
+		for _, k in dex do
+			local breed = Config.Breeds[string.split(k, "|")[1]]
+			if breed and breed.rarity >= 5 then
+				return true
+			end
+		end
+		return false
+	end
+	return true
 end
 
 local function loadData(player: Player): any
@@ -616,6 +664,8 @@ local function saveData(player: Player)
 		guards = ownedGuards(player),
 		guard = player:GetAttribute("Guard") or "",
 		dex = dexList(player),
+		skin = player:GetAttribute("Skin") or "",
+		hat = player:GetAttribute("Hat") or "",
 		egg = if deps.Breeding then deps.Breeding.serialize(player) else nil,
 	}
 	for _, u in Config.Upgrades do
@@ -676,6 +726,13 @@ local function onPlayerAdded(player: Player)
 	end
 	player:SetAttribute("Dex", table.concat(dex, ","))
 	player:SetAttribute("DexCount", #dex)
+	local skin = if typeof(data.skin) == "string" then data.skin else ""
+	local hat = if typeof(data.hat) == "string" then data.hat else ""
+	if not canWear(player, skin, hat) then
+		skin, hat = "", ""
+	end
+	player:SetAttribute("Skin", skin)
+	player:SetAttribute("Hat", hat)
 	player:SetAttribute("Guard", if typeof(data.guard) == "string" and table.find(guardList, data.guard) then data.guard else "")
 	-- daily login streak (UTC days)
 	local today = math.floor(os.time() / 86400)
@@ -874,6 +931,21 @@ function PlayerService.start(services: any)
 	interact.OnServerEvent:Connect(onInteract)
 	upgrade.OnServerEvent:Connect(onUpgrade)
 	lock.OnServerEvent:Connect(onLock)
+	local setLook = R:WaitForChild("SetLook") :: RemoteEvent
+	local lookAt: { [Player]: number } = {}
+	setLook.OnServerEvent:Connect(function(player: Player, skin: any, hat: any)
+		if typeof(skin) ~= "string" or typeof(hat) ~= "string" or (lookAt[player] or 0) > os.clock() then
+			return
+		end
+		if not canWear(player, skin, hat) then
+			return
+		end
+		lookAt[player] = os.clock() + 1
+		player:SetAttribute("Skin", skin)
+		player:SetAttribute("Hat", hat)
+		local root = PlayerService.getRoot(player)
+		spawnPigeon(player, if root then root.CFrame else nil)
+	end)
 	local setGuard = R:WaitForChild("SetGuard") :: RemoteEvent
 	setGuard.OnServerEvent:Connect(function(player: Player, key: any)
 		if typeof(key) == "string" and table.find(ownedGuards(player), key) then

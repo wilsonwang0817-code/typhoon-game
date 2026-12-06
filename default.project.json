@@ -52,6 +52,15 @@
         },
         "Breed": {
           "$className": "RemoteEvent"
+        },
+        "Dart": {
+          "$className": "RemoteEvent"
+        },
+        "Gust": {
+          "$className": "RemoteEvent"
+        },
+        "SetLook": {
+          "$className": "RemoteEvent"
         }
       }
     },
@@ -67,7 +76,9 @@
         }
       },
       "$properties": {
-        "CameraMaxZoomDistance": 60
+        "CameraMaxZoomDistance": 60,
+        "DevTouchMovementMode": "Scriptable",
+        "DevComputerMovementMode": "Scriptable"
       }
     },
     "Lighting": {

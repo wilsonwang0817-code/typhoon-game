@@ -11,6 +11,12 @@ PigeonModel.SHOULDER = {
 	L = CFrame.new(-0.9, 0.45, 0.05),
 	R = CFrame.new(0.9, 0.45, 0.05),
 }
+PigeonModel.HEAD = CFrame.new(0, 1.35, -1.3)
+PigeonModel.HIP = {
+	L = CFrame.new(-0.4, -0.68, -0.1),
+	R = CFrame.new(0.4, -0.68, -0.1),
+}
+PigeonModel.HATS = { "", "cap", "tophat", "shades", "bowtie", "headphones", "party", "crown" }
 PigeonModel.ARM = 1.2
 PigeonModel.HAND = 1.1
 PigeonModel.PRIM = 1.3
@@ -50,7 +56,7 @@ local function darker(c: Color3, k: number): Color3
 	return Color3.new(c.R * k, c.G * k, c.B * k)
 end
 
-export type Opts = { breed: string?, mutation: string?, tint: Color3? }
+export type Opts = { breed: string?, mutation: string?, tint: Color3?, hat: string? }
 
 function PigeonModel.build(opts: Opts?): Model
 	local o: Opts = opts or {}
@@ -102,18 +108,46 @@ function PigeonModel.build(opts: Opts?): Model
 	add("Belly", Vector3.new(1.7, 1.4, 2.3), darker(body, 1.15):Lerp(Color3.new(1, 1, 1), 0.35), CFrame.new(0, -0.3, -0.25), "sphere")
 	local neck = add("Neck", Vector3.new(1.35, 1.5, 1.35), neckC, CFrame.new(0, 0.7, -0.95), "sphere")
 	neck.Reflectance = 0.25
-	add("Head", Vector3.new(1.15, 1.15, 1.2), darker(body, 0.92), CFrame.new(0, 1.35, -1.3), "sphere")
-	for _, s in { -1, 1 } do
-		add("Eye", Vector3.new(0.32, 0.32, 0.32), Color3.fromRGB(240, 138, 42), CFrame.new(s * 0.45, 1.5, -1.6), "sphere", Enum.Material.SmoothPlastic)
-		add("Pupil", Vector3.new(0.16, 0.16, 0.16), Color3.fromRGB(17, 17, 17), CFrame.new(s * 0.53, 1.52, -1.66), "sphere", Enum.Material.SmoothPlastic)
+	-- head: a hub part on a joint so it can bob and peck; everything on the head welds to it
+	local head = mk(model, "Head", Vector3.new(1.15, 1.15, 1.2), darker(body, 0.92), "sphere", mat)
+	head.CFrame = root.CFrame * PigeonModel.HEAD
+	local hj = Instance.new("Weld")
+	hj.Name = "HeadJoint"
+	hj.Part0 = root
+	hj.Part1 = head
+	hj.C0 = PigeonModel.HEAD
+	hj.Parent = root
+	local function addHead(name: string, size: Vector3, color: Color3, offset: CFrame, shape: string?, material: Enum.Material?): Part
+		local p = mk(model, name, size, color, shape, material or mat)
+		p.CFrame = root.CFrame * offset
+		weldTo(head, p)
+		return p
 	end
-	add("Beak", Vector3.new(0.3, 0.26, 0.7), Color3.fromRGB(232, 192, 138), CFrame.new(0, 1.22, -2.0) * CFrame.Angles(-0.15, 0, 0), "sphere", Enum.Material.SmoothPlastic)
-	add("Cere", Vector3.new(0.32, 0.18, 0.25), Color3.fromRGB(240, 240, 235), CFrame.new(0, 1.38, -1.82), "sphere", Enum.Material.SmoothPlastic)
 	for _, s in { -1, 1 } do
-		add("Leg", Vector3.new(0.9, 0.16, 0.16), skin, CFrame.new(s * 0.4, -1.15, -0.1) * CFrame.Angles(0, 0, math.pi / 2), "cyl", Enum.Material.SmoothPlastic)
-		add("Foot", Vector3.new(0.4, 0.12, 0.55), skin, CFrame.new(s * 0.4, -1.55, -0.3), nil, Enum.Material.SmoothPlastic)
+		addHead("Eye", Vector3.new(0.32, 0.32, 0.32), Color3.fromRGB(240, 138, 42), CFrame.new(s * 0.45, 1.5, -1.6), "sphere", Enum.Material.SmoothPlastic)
+		addHead("Pupil", Vector3.new(0.16, 0.16, 0.16), Color3.fromRGB(17, 17, 17), CFrame.new(s * 0.53, 1.52, -1.66), "sphere", Enum.Material.SmoothPlastic)
 	end
+	addHead("Beak", Vector3.new(0.3, 0.26, 0.7), Color3.fromRGB(232, 192, 138), CFrame.new(0, 1.22, -2.0) * CFrame.Angles(-0.15, 0, 0), "sphere", Enum.Material.SmoothPlastic)
+	addHead("Cere", Vector3.new(0.32, 0.18, 0.25), Color3.fromRGB(240, 240, 235), CFrame.new(0, 1.38, -1.82), "sphere", Enum.Material.SmoothPlastic)
 
+	-- legs on hip joints so they can step; feet weld to the legs
+	for _, side in { "L", "R" } do
+		local leg = mk(model, "Leg" .. side, Vector3.new(0.17, 0.95, 0.17), skin, nil, Enum.Material.SmoothPlastic)
+		leg.CFrame = root.CFrame * PigeonModel.HIP[side] * CFrame.new(0, -0.475, 0)
+		local foot = mk(model, "Foot" .. side, Vector3.new(0.42, 0.12, 0.6), skin, nil, Enum.Material.SmoothPlastic)
+		foot.CFrame = leg.CFrame * CFrame.new(0, -0.47, -0.18)
+		weldTo(leg, foot)
+		local toe = mk(model, "Toe" .. side, Vector3.new(0.12, 0.1, 0.35), darker(skin, 0.85), nil, Enum.Material.SmoothPlastic)
+		toe.CFrame = foot.CFrame * CFrame.new(0, 0, -0.38)
+		weldTo(leg, toe)
+		local hip = Instance.new("Weld")
+		hip.Name = "Leg" .. side
+		hip.Part0 = root
+		hip.Part1 = leg
+		hip.C0 = PigeonModel.HIP[side]
+		hip.C1 = CFrame.new(0, 0.475, 0)
+		hip.Parent = root
+	end
 	-- tail (fantails get a big upright fan)
 	if breed.fan then
 		add("Tail", Vector3.new(3.0, 2.6, 0.3), body, CFrame.new(0, 1.1, 1.75) * CFrame.Angles(-0.25, 0, 0), "sphere")
@@ -129,21 +163,67 @@ function PigeonModel.build(opts: Opts?): Model
 	end
 	if breed.crest then
 		for i = -2, 2 do
-			add("Crest", Vector3.new(0.12, 1.1, 0.5), neckC, CFrame.new(i * 0.14, 2.05, -1.25 + math.abs(i) * 0.05) * CFrame.Angles(0, 0, i * 0.28), "sphere")
+			addHead("Crest", Vector3.new(0.12, 1.1, 0.5), neckC, CFrame.new(i * 0.14, 2.05, -1.25 + math.abs(i) * 0.05) * CFrame.Angles(0, 0, i * 0.28), "sphere")
 		end
 	end
 	if breed.crown then
 		local gold = Color3.fromRGB(255, 205, 60)
-		add("Crown", Vector3.new(0.35, 0.8, 0.8), gold, CFrame.new(0, 1.95, -1.3) * CFrame.Angles(0, 0, math.pi / 2), "cyl", Enum.Material.Foil)
+		addHead("Crown", Vector3.new(0.35, 0.8, 0.8), gold, CFrame.new(0, 1.95, -1.3) * CFrame.Angles(0, 0, math.pi / 2), "cyl", Enum.Material.Foil)
 		for i = 0, 4 do
 			local a = i / 5 * math.pi * 2
-			add("CrownSpike", Vector3.new(0.15, 0.35, 0.15), gold, CFrame.new(math.cos(a) * 0.32, 2.25, -1.3 + math.sin(a) * 0.32), nil, Enum.Material.Foil)
+			addHead("CrownSpike", Vector3.new(0.15, 0.35, 0.15), gold, CFrame.new(math.cos(a) * 0.32, 2.25, -1.3 + math.sin(a) * 0.32), nil, Enum.Material.Foil)
 		end
 	end
 	if breed.spots then
 		for _, v in { Vector3.new(0.6, 0.6, 0.4), Vector3.new(-0.5, 0.5, 0.8), Vector3.new(0.2, 0.8, 1.0) } do
 			add("Spot", Vector3.new(0.5, 0.3, 0.6), Color3.fromRGB(120, 76, 52), CFrame.new(v), "sphere")
 		end
+	end
+
+	-- cosmetic accessory
+	local hat = o.hat or ""
+	local H = PigeonModel.HEAD
+	if hat == "cap" then
+		local red = Color3.fromRGB(210, 40, 40)
+		addHead("Hat", Vector3.new(1.25, 0.7, 1.3), red, H * CFrame.new(0, 0.42, 0.05), "sphere", Enum.Material.Fabric)
+		addHead("HatBrim", Vector3.new(1.0, 0.1, 0.8), red, H * CFrame.new(0, 0.3, -0.62), nil, Enum.Material.Fabric)
+	elseif hat == "tophat" then
+		local black = Color3.fromRGB(25, 25, 30)
+		addHead("Hat", Vector3.new(1.1, 0.8, 0.8), black, H * CFrame.new(0, 0.95, 0) * CFrame.Angles(0, 0, math.pi / 2), "cyl", Enum.Material.Fabric)
+		addHead("HatBand", Vector3.new(0.2, 0.83, 0.83), Color3.fromRGB(190, 30, 40), H * CFrame.new(0, 0.55, 0) * CFrame.Angles(0, 0, math.pi / 2), "cyl", Enum.Material.Fabric)
+		addHead("HatBrim", Vector3.new(0.08, 1.4, 1.4), black, H * CFrame.new(0, 0.42, 0) * CFrame.Angles(0, 0, math.pi / 2), "cyl", Enum.Material.Fabric)
+	elseif hat == "shades" then
+		local black = Color3.fromRGB(15, 15, 18)
+		addHead("Shades", Vector3.new(1.25, 0.12, 0.08), black, H * CFrame.new(0, 0.2, -0.6), nil, Enum.Material.SmoothPlastic)
+		for _, sx in { -1, 1 } do
+			local lens = addHead("Lens", Vector3.new(0.45, 0.32, 0.08), black, H * CFrame.new(sx * 0.3, 0.12, -0.62), nil, Enum.Material.Glass)
+			lens.Reflectance = 0.4
+		end
+	elseif hat == "headphones" then
+		addHead("Band", Vector3.new(1.45, 0.14, 0.2), Color3.fromRGB(30, 30, 34), H * CFrame.new(0, 0.62, 0), nil, Enum.Material.SmoothPlastic)
+		for _, sx in { -1, 1 } do
+			addHead("Cup", Vector3.new(0.38, 0.6, 0.6), Color3.fromRGB(220, 50, 70), H * CFrame.new(sx * 0.66, 0.1, 0), "sphere", Enum.Material.SmoothPlastic)
+		end
+	elseif hat == "party" then
+		local cols = { Color3.fromRGB(255, 90, 160), Color3.fromRGB(90, 200, 255), Color3.fromRGB(255, 220, 60) }
+		for i = 1, 3 do
+			local d = 0.85 - (i - 1) * 0.27
+			addHead("Party", Vector3.new(0.32, d, d), cols[i], H * CFrame.new(0, 0.5 + (i - 1) * 0.3, 0) * CFrame.Angles(0, 0, math.pi / 2), "cyl", Enum.Material.SmoothPlastic)
+		end
+		addHead("Pom", Vector3.new(0.3, 0.3, 0.3), Color3.new(1, 1, 1), H * CFrame.new(0, 1.42, 0), "sphere", Enum.Material.SmoothPlastic)
+	elseif hat == "crown" then
+		local gold = Color3.fromRGB(255, 205, 60)
+		addHead("Crown", Vector3.new(0.35, 0.8, 0.8), gold, H * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.pi / 2), "cyl", Enum.Material.Foil)
+		for i = 0, 4 do
+			local a = i / 5 * math.pi * 2
+			addHead("CrownSpike", Vector3.new(0.15, 0.35, 0.15), gold, H * CFrame.new(math.cos(a) * 0.32, 0.9, math.sin(a) * 0.32), nil, Enum.Material.Foil)
+		end
+	end
+	if hat == "bowtie" then
+		for _, sx in { -1, 1 } do
+			add("Bow", Vector3.new(0.45, 0.32, 0.15), Color3.fromRGB(200, 30, 50), CFrame.new(sx * 0.22, 0.55, -1.62) * CFrame.Angles(0, 0, sx * 0.35), nil, Enum.Material.Fabric)
+		end
+		add("BowKnot", Vector3.new(0.18, 0.18, 0.18), Color3.fromRGB(160, 20, 40), CFrame.new(0, 0.55, -1.66), "sphere", Enum.Material.Fabric)
 	end
 
 	-- wings: 3 jointed segments per side

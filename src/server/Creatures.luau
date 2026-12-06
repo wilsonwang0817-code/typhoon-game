@@ -188,6 +188,7 @@ type Wild = {
 	lift: number,
 	boss: boolean,
 	onDefeat: ((helpers: { Player }) -> ())?,
+	restUntil: number,
 }
 local wilds: { Wild } = {}
 
@@ -241,6 +242,7 @@ local function addWild(kind: string, home: Vector3, override: any?): Wild
 		lift = lift,
 		boss = override ~= nil,
 		onDefeat = nil,
+		restUntil = 0,
 	}
 	w.fill = hpBar(m, kind, def.flies and 4 * (def.scale or 1) or 8)
 	m:PivotTo(CFrame.new(w.pos))
@@ -252,6 +254,9 @@ end
 local function damage(w: Wild, player: Player, amount: number)
 	if not w.alive then
 		return
+	end
+	if w.restUntil > os.clock() then
+		amount = math.floor(amount * Config.Combat.RestDamageMult)
 	end
 	w.hp = math.max(0, w.hp - amount)
 	w.dmg[player] = (w.dmg[player] or 0) + amount
@@ -312,6 +317,35 @@ function Creatures.damageNear(player: Player, pos: Vector3, fwd: Vector3, range:
 		end
 	end
 	return false
+end
+
+function Creatures.damageAt(player: Player, pos: Vector3, radius: number, amount: number): boolean
+	for _, w in wilds do
+		if w.alive and (w.pos - pos).Magnitude < radius + (w.def.scale or 1.5) then
+			damage(w, player, amount)
+			return true
+		end
+	end
+	return false
+end
+
+function Creatures.damageRadius(player: Player, pos: Vector3, radius: number, amount: number)
+	for _, w in wilds do
+		if w.alive then
+			local d = w.pos - pos
+			if d.Magnitude < radius + (w.def.scale or 1.5) then
+				damage(w, player, amount)
+				local push = Vector3.new(d.X, if w.def.flies then d.Y else 0, d.Z)
+				if push.Magnitude > 0.1 then
+					w.pos += push.Unit * 8
+				end
+			end
+		end
+	end
+end
+
+function Creatures.list(): { any }
+	return wilds
 end
 
 function Creatures.dropHit(player: Player, pos: Vector3): boolean
@@ -385,13 +419,23 @@ local function stepWild(w: Wild, dt: number, roots: { [Player]: BasePart })
 			goal = Vector3.new(goal.X, w.home.Y + w.lift, goal.Z)
 		end
 		local d = (tr.Position - w.pos).Magnitude
-		if d < def.range and now >= w.atkAt then
+		local resting = w.restUntil > now
+		if not resting and d < def.range and now >= w.atkAt then
 			w.atkAt = now + def.cd
 			local dir = Vector3.new(tr.Position.X - w.pos.X, 0, tr.Position.Z - w.pos.Z)
 			PS.hit(w.target, "creature", if dir.Magnitude > 0.1 then dir.Unit else nil)
 			Net.say(SOUND[def.key] or "!", w.pos + Vector3.new(0, 5, 0), Color3.fromRGB(255, 120, 90))
+			if def.flies then
+				-- flyers wear themselves out: they drop low and pant for a few seconds
+				w.restUntil = now + Config.Combat.RestTime + (if w.boss then 1 else 0)
+				Net.say("PANT...", w.pos + Vector3.new(0, 6, 0), Color3.fromRGB(200, 220, 255))
+			end
 		end
-		if d < def.range * 0.6 then
+		if resting then
+			local below = groundAt(w.pos.X, w.pos.Z, w.pos.Y)
+			goal = if below then below + Vector3.new(0, w.lift + 1, 0) else w.pos
+			speed *= 0.5
+		elseif d < def.range * 0.6 then
 			goal = w.pos
 		end
 	else
@@ -507,7 +551,7 @@ end
 local boss: Wild? = nil
 function Creatures.spawnBoss(hp: number, onDefeat: (helpers: { Player }) -> ())
 	Creatures.despawnBoss()
-	local def = { key = "bosshawk", hp = hp, speed = 46, range = 11, cd = 1.1, flies = true, scale = 4, reward = 0, aggro = 140, leash = 320 }
+	local def = { key = "bosshawk", hp = hp, speed = 40, range = 11, cd = 1.1, flies = true, scale = 4, reward = 0, aggro = 140, leash = 320 }
 	local w = addWild("bosshawk", Vector3.new(0, 150, 0), def)
 	w.onDefeat = onDefeat
 	boss = w

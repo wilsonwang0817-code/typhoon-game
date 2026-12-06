@@ -798,6 +798,18 @@ function WorldService.scatterCoins(pos: Vector3, total: number)
 	end
 end
 
+-- Wing gust knocks pedestrians over.
+function WorldService.knockNPCs(pos: Vector3, radius: number)
+	for _, n in npcs do
+		if n.fall <= 0 and not n.fixed and (n.root.Position - pos).Magnitude < radius then
+			n.fall = 3
+			n.fallBase = n.root.CFrame
+			Net.say("WHOA!", n.root.Position + Vector3.new(0, 9, 0))
+			dropDog(n)
+		end
+	end
+end
+
 -- Used by events (bread rain, wedding rice).
 function WorldService.dropFood(kind: string, pos: Vector3)
 	spawnFood(kind, pos)
