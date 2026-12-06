@@ -303,6 +303,8 @@ function HUD.start(Flight, Interact, audio)
 	bHelp.LayoutOrder = 10
 	local bFb = button(menu, Config.T("btnFeedback"), PAPER, 150)
 	bFb.LayoutOrder = 11
+	local bLang = button(menu, "🌐 " .. Config.T("btnLang"), PAPER, 150)
+	bLang.LayoutOrder = 12
 
 	-- objective arrow (home when carrying, cage during a raid)
 	local arrow = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(80, 70), Visible = false }, gui)
@@ -714,6 +716,25 @@ function HUD.start(Flight, Interact, audio)
 		end, nil)
 	end
 	bHelp.Activated:Connect(openHelp)
+
+	-- language picker (saved with your data; most text switches at once, the rest on rejoin)
+	bLang.Activated:Connect(function()
+		openModal(Config.T("langTitle"), nil, function(area)
+			local grid = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1, ZIndex = 22 }, area)
+			new("UIGridLayout", { CellSize = UDim2.fromOffset(170, 46), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+			for i, l in Config.Languages do
+				local b = new("TextButton", { Text = l.name, Font = Enum.Font.GothamBold, TextSize = 17, TextColor3 = INK, BackgroundColor3 = if Config.Lang() == l.code then TAXI else Color3.fromRGB(235, 238, 242), LayoutOrder = i, ZIndex = 23 }, grid)
+				corner(b, 8)
+				b.Activated:Connect(function()
+					local remote = Remotes:WaitForChild("SetLang") :: RemoteEvent
+					remote:FireServer(l.code)
+					Config.SetLang(l.code)
+					closeModal()
+					showToast(Config.T("langNext"), 4)
+				end)
+			end
+		end, nil)
+	end)
 	HUD.openHelp = openHelp
 
 	-- contextual offers: a small card that can be dismissed (each kind at most every 10 minutes)

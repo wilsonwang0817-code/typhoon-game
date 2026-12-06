@@ -1098,6 +1098,7 @@ local function saveData(player: Player)
 		offlinePass = player:GetAttribute("OfflinePass") == true,
 		starter = player:GetAttribute("StarterBought") == true,
 		firstCoins = player:GetAttribute("FirstCoinsDone") == true,
+		lang = player:GetAttribute("Lang"),
 		firsts = (function()
 			local out = {}
 			for k, v in player:GetAttributes() do
@@ -1208,6 +1209,7 @@ local function onPlayerAdded(player: Player)
 	player:SetAttribute("SafeUntil", now() + safe)
 	player:SetAttribute("StarterBought", data.starter == true)
 	player:SetAttribute("FirstCoinsDone", data.firstCoins == true)
+	player:SetAttribute("Lang", if typeof(data.lang) == "string" then string.sub(data.lang, 1, 8) else "")
 	if typeof(data.firsts) == "table" then
 		for _, k in data.firsts do
 			if typeof(k) == "string" and string.sub(k, 1, 6) == "First_" then
@@ -1519,6 +1521,16 @@ function PlayerService.start(services: any)
 	local coo = R:WaitForChild("Coo") :: RemoteEvent
 	interact.OnServerEvent:Connect(onInteract)
 	upgrade.OnServerEvent:Connect(onUpgrade)
+	local setLang = R:WaitForChild("SetLang") :: RemoteEvent
+	setLang.OnServerEvent:Connect(function(player: Player, code: any)
+		if typeof(code) == "string" then
+			for _, l in Config.Languages do
+				if l.code == code then
+					player:SetAttribute("Lang", code)
+				end
+			end
+		end
+	end)
 	local rebirth = R:WaitForChild("Rebirth") :: RemoteEvent
 	rebirth.OnServerEvent:Connect(onRebirth)
 	local talent = R:WaitForChild("Talent") :: RemoteEvent

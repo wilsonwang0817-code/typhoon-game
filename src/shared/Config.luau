@@ -893,6 +893,9 @@ S.en = {
 	tGoldenEgg = "The Museum put out its Golden Egg! Beware the lasers",
 	btnHelp = "Controls",
 	menu = "Menu",
+	btnLang = "Language",
+	langTitle = "Language",
+	langNext = "Language set! Menus fully switch the next time you join",
 	firstBuyTag = "First buy x2",
 	tFirstBuy = "First purchase bonus: double coins! +%s",
 	tBoughtSocial = "%s got %s!",
@@ -1117,7 +1120,7 @@ S.en = {
 	breedNeed = "You need at least 2 pigeons in your coop",
 	tEgg = "An egg was laid! It hatches in %s",
 	tHatched = "It hatched: %s!",
-	tDexNew = "New in the Index: %s (+1%% income)",
+	tDexNew = "New in the Index: %s (+0.2%% income)",
 	tDexMilestone = "Index milestone! +%s coins",
 	tNoEgg = "Your nest is already busy",
 	pShake = "Shake the tree",
@@ -1409,6 +1412,9 @@ S.zh = {
 	tGoldenEgg = "博物館擺出黃金蛋了！小心雷射",
 	btnHelp = "操作說明",
 	menu = "選單",
+	btnLang = "語言",
+	langTitle = "選擇語言",
+	langNext = "語言已切換！部分選單下次進遊戲時才會完全換掉",
 	firstBuyTag = "首購 x2",
 	tFirstBuy = "首購加碼：金幣雙倍！+%s",
 	tBoughtSocial = "%s 買了 %s！",
@@ -1633,7 +1639,7 @@ S.zh = {
 	breedNeed = "鴿舍裡至少要有 2 隻鴿子",
 	tEgg = "生蛋了！%s 後孵化",
 	tHatched = "孵出來了：%s！",
-	tDexNew = "圖鑑新登錄：%s（收入 +1%%）",
+	tDexNew = "圖鑑新登錄：%s（收入 +0.2%%）",
 	tDexMilestone = "圖鑑里程碑！+%s 金幣",
 	tNoEgg = "孵蛋巢裡已經有蛋了",
 	pShake = "搖樹",
@@ -1647,13 +1653,53 @@ S.zh = {
 }
 Config.Strings = S
 
+-- More languages live in Shared/Lang/<code>.luau (missing keys fall back to English).
+Config.Languages = {
+	{ code = "en", name = "English" },
+	{ code = "zh", name = "繁體中文" },
+	{ code = "zhs", name = "简体中文" },
+	{ code = "es", name = "Español" },
+	{ code = "pt", name = "Português" },
+	{ code = "fr", name = "Français" },
+	{ code = "de", name = "Deutsch" },
+	{ code = "ja", name = "日本語" },
+	{ code = "ko", name = "한국어" },
+	{ code = "id", name = "Bahasa Indonesia" },
+}
+local langFolder = script.Parent:WaitForChild("Lang", 5)
+if langFolder then
+	for _, l in Config.Languages do
+		local mod = langFolder:FindFirstChild(l.code)
+		if mod and mod:IsA("ModuleScript") then
+			local ok, t = pcall(require, mod)
+			if ok and typeof(t) == "table" then
+				S[l.code] = t
+			end
+		end
+	end
+end
+
 local lang = "en"
+-- Accepts a Roblox locale ("pt-br", "zh-cn", "ja-jp") or one of our codes ("zhs").
 function Config.SetLang(code: string)
-	if string.sub(string.lower(code), 1, 2) == "zh" then
+	local c = string.lower(code)
+	if S[c] then
+		lang = c
+		return
+	end
+	if c == "zh-cn" or c == "zh-sg" or c == "zh-hans" or c == "zh-cjv" then
+		lang = if S.zhs then "zhs" else "zh"
+	elseif string.sub(c, 1, 2) == "zh" then
 		lang = "zh"
+	elseif S[string.sub(c, 1, 2)] then
+		lang = string.sub(c, 1, 2)
 	else
 		lang = "en"
 	end
+end
+
+function Config.Lang(): string
+	return lang
 end
 
 function Config.T(key: string, ...: any): string
@@ -1711,7 +1757,14 @@ end
 function Config.Name(rec: { b: string, m: string? }): string
 	local n = Config.T("b_" .. rec.b)
 	if rec.m and rec.m ~= "" then
-		n = Config.T("m_" .. rec.m) .. " " .. n
+		local mut = Config.T("m_" .. rec.m)
+		if S[lang] and S[lang]._mutAfter then
+			n = n .. " " .. mut -- Paloma Callejera Dorada
+		elseif string.sub(mut, -1) == "-" then
+			n = mut .. n -- Neon-Stadttaube
+		else
+			n = mut .. " " .. n
+		end
 	end
 	return n
 end
