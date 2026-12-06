@@ -124,6 +124,11 @@ type Anim = {
 	idleAt: number,
 	idleKind: string,
 	idleT: number,
+	orbs: { Weld }?,
+	ring: BasePart?,
+	glitch: boolean?,
+	glitching: boolean?,
+	rainbowFX: { BasePart }?,
 }
 local anims: { [Model]: Anim } = {}
 local rayParams = RaycastParams.new()
@@ -166,6 +171,26 @@ local function setup(m: Model): Anim?
 		idleKind = "",
 		idleT = 0,
 	}
+	-- rarity FX (see PigeonModel.addTierFX)
+	local orbs = {}
+	for _, w in root:GetChildren() do
+		if w:IsA("Weld") and w.Name == "FX_OrbWeld" then
+			table.insert(orbs, w)
+		end
+	end
+	a.orbs = orbs
+	local ring = m:FindFirstChild("FX_Ring")
+	a.ring = if ring and ring:IsA("BasePart") then ring else nil
+	a.glitch = m:GetAttribute("Glitch") == true
+	if m:GetAttribute("RainbowFX") then
+		local fx = {}
+		for _, d in m:GetDescendants() do
+			if d:IsA("BasePart") and string.sub(d.Name, 1, 3) == "FX_" then
+				table.insert(fx, d)
+			end
+		end
+		a.rainbowFX = fx
+	end
 	if m:GetAttribute("Rainbow") then
 		local parts = {}
 		for _, n in { "Body", "Head", "ArmL", "ArmR", "HandPartL", "HandPartR", "Tail" } do
@@ -373,6 +398,42 @@ function Visuals.start(Flight)
 			if a.rainbow then
 				for i, p in a.rainbow do
 					p.Color = Color3.fromHSV((hue + i * 0.08) % 1, 0.65, 1)
+				end
+			end
+			-- rarity FX
+			local t = os.clock()
+			if a.orbs then
+				for _, w in a.orbs do
+					local r = (w:GetAttribute("R") or 2.5) * a.scale
+					local y = (w:GetAttribute("Y") or 0.5) * a.scale
+					local ang = (w:GetAttribute("Phase") or 0) + t * (w:GetAttribute("Speed") or 2)
+					w.C0 = CFrame.Angles(w:GetAttribute("Tilt") or 0, 0, 0) * CFrame.new(math.cos(ang) * r, y + math.sin(t * 3 + ang) * 0.15, math.sin(ang) * r)
+				end
+			end
+			if a.ring then
+				a.ring.Transparency = 0.45 + 0.3 * math.sin(t * 4)
+			end
+			if a.rainbowFX then
+				for i, p in a.rainbowFX do
+					p.Color = Color3.fromHSV((hue * 2 + i * 0.07) % 1, 0.8, 1)
+				end
+			end
+			if a.glitch and not a.glitching and math.random() < dt * 3 then
+				local bp = m:FindFirstChild("Body")
+				if bp and bp:IsA("BasePart") then
+					local anim = a
+					anim.glitching = true
+					local old = bp.Transparency
+					local oldC = bp.Color
+					bp.Transparency = 0.7
+					bp.Color = Color3.fromHSV(math.random(), 1, 1)
+					task.delay(0.06, function()
+						anim.glitching = false
+						if bp.Parent then
+							bp.Transparency = old
+							bp.Color = oldC
+						end
+					end)
 				end
 			end
 		end

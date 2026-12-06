@@ -134,7 +134,8 @@ function WildService.spawnAt(rec: Rec, pos: Vector3, life: number?)
 		m.PrimaryPart.Anchored = true
 	end
 	m:SetAttribute("Price", Config.Price(rec))
-	m:PivotTo(CFrame.new(ground) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+	local lift = 1.6 * ((tonumber(m:GetAttribute("Scale")) or 1) - 1)
+	m:PivotTo(CFrame.new(ground + Vector3.new(0, lift, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
 	PigeonModel.tag(m, rec, "p:" .. Config.Price(rec))
 	m.Parent = folder
 	wild[m] = { rec = rec, born = os.clock(), life = life or Config.Wild.Lifetime }

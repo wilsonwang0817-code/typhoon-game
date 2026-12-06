@@ -140,7 +140,7 @@ local function pigeonView(parent: Instance, rec: { b: string, m: string }, known
 		return vf
 	end
 	for _, d in m:GetDescendants() do
-		if d:IsA("BillboardGui") or d:IsA("ParticleEmitter") or d:IsA("Light") then
+		if d:IsA("BillboardGui") or d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Trail") or d.Name == "FX_Beam" then
 			d:Destroy()
 		end
 	end

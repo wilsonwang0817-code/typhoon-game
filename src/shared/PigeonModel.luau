@@ -56,7 +56,169 @@ local function darker(c: Color3, k: number): Color3
 	return Color3.new(c.R * k, c.G * k, c.B * k)
 end
 
-export type Opts = { breed: string?, mutation: string?, tint: Color3?, hat: string? }
+export type Opts = { breed: string?, mutation: string?, tint: Color3?, hat: string?, noFX: boolean?, noScale: boolean? }
+
+-- Rarity effects get louder every tier (client/Visuals animates the FX_ parts):
+--  4 epic       soft glow light
+--  5 legendary  + aura puffs
+--  6 mythic     + pulsing ground ring
+--  7 divine     + sky beam, 2 orbiting orbs
+--  8 celestial  + wing trails, 3 orbs
+--  9 cosmic     + outer orb ring, x1.1 size
+-- 10 galactic   + nebula smoke, tilted second ring, x1.2
+-- 11 secret     + glitching, lightning sparks, x1.3
+-- 12 OG         + rainbow FX, fire, crown of orbs, x1.45
+PigeonModel.TIER_SCALE = { [9] = 1.1, [10] = 1.2, [11] = 1.3, [12] = 1.45 }
+
+local function fxPart(parent: Instance, name: string, size: Vector3, color: Color3, shape: string?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Material = Enum.Material.Neon
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.CastShadow = false
+	if shape == "ball" then
+		p.Shape = Enum.PartType.Ball
+	elseif shape == "cyl" then
+		p.Shape = Enum.PartType.Cylinder
+	end
+	p.Parent = parent
+	return p
+end
+
+local function emitter(parent: Instance, name: string, tex: string, color: ColorSequence, rate: number, size: number, life: number, speed: number): ParticleEmitter
+	local pe = Instance.new("ParticleEmitter")
+	pe.Name = name
+	pe.Texture = tex
+	pe.Color = color
+	pe.LightEmission = 1
+	pe.Rate = rate
+	pe.Lifetime = NumberRange.new(life * 0.6, life)
+	pe.Speed = NumberRange.new(speed * 0.5, speed)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, 0) })
+	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	pe.Parent = parent
+	return pe
+end
+
+local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local FIRE = "rbxasset://textures/particles/fire_main.dds"
+
+function PigeonModel.addTierFX(model: Model, tier: number, rc: Color3)
+	local root = model.PrimaryPart :: BasePart
+	local body = model:FindFirstChild("Body") :: BasePart?
+	if not root or not body or tier < 4 then
+		return
+	end
+	model:SetAttribute("Tier", tier)
+	local light = Instance.new("PointLight")
+	light.Name = "FX_Light"
+	light.Color = rc
+	light.Range = 5 + (tier - 4) * 2
+	light.Brightness = 0.5 + (tier - 4) * 0.35
+	light.Shadows = false
+	light.Parent = body
+	if tier >= 5 then
+		emitter(body, "FX_Aura", SMOKE, ColorSequence.new(rc), 2 + tier, 1.2 + tier * 0.12, 1.4, 1)
+	end
+	if tier >= 6 then
+		local ring = fxPart(model, "FX_Ring", Vector3.new(0.12, 3.5 + tier * 0.35, 3.5 + tier * 0.35), rc, "cyl")
+		ring.Transparency = 0.55
+		ring.CFrame = root.CFrame * CFrame.new(0, -1.55, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = root
+		w.Part1 = ring
+		w.Parent = ring
+		emitter(body, "FX_Sparkle", SPARK, ColorSequence.new(rc, Color3.new(1, 1, 1)), 4 + tier * 2, 0.4 + tier * 0.03, 1.2, 2)
+	end
+	if tier >= 7 then
+		local h = 6 + (tier - 7) * 4
+		local beam = fxPart(model, "FX_Beam", Vector3.new(h, 0.35 + (tier - 7) * 0.1, 0.35 + (tier - 7) * 0.1), rc, "cyl")
+		beam.Transparency = 0.45
+		beam.CFrame = root.CFrame * CFrame.new(0, 2.6 + h / 2, -1.3) * CFrame.Angles(0, 0, math.pi / 2)
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = root
+		w.Part1 = beam
+		w.Parent = beam
+		-- orbiting orbs: the client spins these welds (attributes describe the orbit)
+		local function orb(r: number, y: number, speed: number, tilt: number, phase: number, size: number)
+			local o = fxPart(model, "FX_Orb", Vector3.new(size, size, size), rc:Lerp(Color3.new(1, 1, 1), 0.3), "ball")
+			local ow = Instance.new("Weld")
+			ow.Name = "FX_OrbWeld"
+			ow.Part0 = root
+			ow.Part1 = o
+			ow.C0 = CFrame.new(r, y, 0)
+			ow:SetAttribute("R", r)
+			ow:SetAttribute("Y", y)
+			ow:SetAttribute("Speed", speed)
+			ow:SetAttribute("Tilt", tilt)
+			ow:SetAttribute("Phase", phase)
+			ow.Parent = root
+			o.CFrame = root.CFrame * ow.C0
+		end
+		local n = if tier >= 8 then 3 else 2
+		for i = 1, n do
+			orb(2.6, 0.6, 2.2, 0.25, i / n * math.pi * 2, 0.45)
+		end
+		if tier >= 9 then
+			for i = 1, 8 do
+				orb(3.8, 0.2, -1.2, 0, i / 8 * math.pi * 2, 0.3)
+			end
+		end
+		if tier >= 10 then
+			for i = 1, 6 do
+				orb(3.3, 0.4, 1.6, 1.1, i / 6 * math.pi * 2, 0.35)
+			end
+		end
+		if tier >= 12 then
+			for i = 1, 5 do
+				orb(0.7, 2.9, 3, 0, i / 5 * math.pi * 2, 0.3)
+			end
+		end
+	end
+	if tier >= 8 then
+		for _, side in { "L", "R" } do
+			local prim = model:FindFirstChild("Prim" .. side) :: BasePart?
+			if prim then
+				local a0 = Instance.new("Attachment")
+				a0.Position = Vector3.new(0, 0, -0.45)
+				a0.Parent = prim
+				local a1 = Instance.new("Attachment")
+				a1.Position = Vector3.new(0, 0, 0.45)
+				a1.Parent = prim
+				local tr = Instance.new("Trail")
+				tr.Name = "FX_Trail"
+				tr.Attachment0 = a0
+				tr.Attachment1 = a1
+				tr.Color = ColorSequence.new(rc, Color3.new(1, 1, 1))
+				tr.LightEmission = 1
+				tr.Lifetime = 0.25 + (tier - 8) * 0.1
+				tr.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+				tr.FaceCamera = true
+				tr.Parent = prim
+			end
+		end
+	end
+	if tier >= 10 then
+		local smoke = emitter(body, "FX_Nebula", SMOKE, ColorSequence.new(rc, Color3.fromRGB(40, 20, 90)), 6, 3.5, 2.5, 0.8)
+		smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) })
+	end
+	if tier >= 11 then
+		model:SetAttribute("Glitch", true)
+		local zap = emitter(body, "FX_Zap", SPARK, ColorSequence.new(Color3.fromRGB(120, 255, 255), rc), 25, 0.7, 0.3, 8)
+		zap.Drag = 6
+	end
+	if tier >= 12 then
+		model:SetAttribute("RainbowFX", true)
+		emitter(body, "FX_Fire", FIRE, ColorSequence.new(Color3.fromRGB(255, 200, 60), Color3.fromRGB(255, 80, 20)), 18, 1.6, 0.8, 3)
+	end
+end
 
 function PigeonModel.build(opts: Opts?): Model
 	local o: Opts = opts or {}
@@ -371,6 +533,15 @@ function PigeonModel.build(opts: Opts?): Model
 		end
 	end
 
+	if not o.noFX then
+		local rar = Config.Rarities[breed.rarity]
+		PigeonModel.addTierFX(model, breed.rarity, rar and rar.color or Color3.new(1, 1, 1))
+		local sc = if o.noScale then nil else PigeonModel.TIER_SCALE[breed.rarity]
+		if sc then
+			model:ScaleTo(sc)
+			model:SetAttribute("Scale", sc)
+		end
+	end
 	CollectionService:AddTag(model, "Pigeon")
 	return model
 end

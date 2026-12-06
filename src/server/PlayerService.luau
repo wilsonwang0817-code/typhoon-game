@@ -323,7 +323,8 @@ local function placeBird(plot: number, slot: number, rec: Rec, quiet: boolean?)
 	if m.PrimaryPart then
 		m.PrimaryPart.Anchored = true
 	end
-	m:PivotTo(CFrame.new(Layout.slotPos(plot, slot)) * CFrame.Angles(0, math.pi, 0))
+	local lift = 1.6 * ((tonumber(m:GetAttribute("Scale")) or 1) - 1) -- big pigeons stand taller
+	m:PivotTo(CFrame.new(Layout.slotPos(plot, slot) + Vector3.new(0, lift, 0)) * CFrame.Angles(0, math.pi, 0))
 	PigeonModel.tag(m, rec, "i:" .. Config.Income(rec))
 	m.Parent = birdFolder
 	cp.models[slot] = m
@@ -856,7 +857,7 @@ end
 local function spawnPigeon(player: Player, at: CFrame?)
 	local old = player.Character
 	local b, m, hat = lookOf(player)
-	local model = PigeonModel.build({ breed = b, mutation = m, hat = hat })
+	local model = PigeonModel.build({ breed = b, mutation = m, hat = hat, noScale = true })
 	model.Name = player.Name
 	local root = model.PrimaryPart :: BasePart
 	local att = Instance.new("Attachment")
