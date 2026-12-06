@@ -288,6 +288,25 @@ function CityBuilder.build(): Folder
 	city.Name = "City"
 
 	local ground = P(city, Vector3.new(1400, 2, 1400), CFrame.new(0, -1, 0), Color3.fromRGB(58, 61, 66), M.Asphalt)
+	-- city limits: a see-through force field with glowing stripes (pigeons are turned back here)
+	local L = Layout.LIMIT
+	for _, side in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+		local cx, cz = side[1] * (L + 1), side[2] * (L + 1)
+		local size = if side[1] ~= 0 then Vector3.new(1, 340, L * 2 + 2) else Vector3.new(L * 2 + 2, 340, 1)
+		local wall = P(city, size, CFrame.new(cx, 170, cz), Color3.fromRGB(120, 200, 255), M.ForceField)
+		wall.Name = "CityLimit"
+		wall.Transparency = 0.6
+		wall.CanCollide = false
+		wall.CanQuery = false
+		wall.CastShadow = false
+		for _, y in { 4, 60, 160 } do
+			local stripe = P(city, Vector3.new(size.X, 0.8, size.Z), CFrame.new(cx, y, cz), Color3.fromRGB(255, 200, 60), M.Neon)
+			stripe.CanCollide = false
+			stripe.CanQuery = false
+			stripe.CastShadow = false
+			stripe.Transparency = 0.3
+		end
+	end
 	ground.Name = "Ground"
 
 	-- lane markings

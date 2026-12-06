@@ -77,6 +77,47 @@ local look = Vector3.zero
 local gamepad = Vector2.zero
 local flapPressed, flapHeld, diveHeld = false, false, false
 local dropHeld, nextDrop = false, 0
+local edgeSayAt = 0
+local dashUntil = 0
+
+function Flight.skinRarity(): number
+	local skin = player:GetAttribute("Skin")
+	local b = typeof(skin) == "string" and Config.Breeds[skin] or nil
+	return if b then b.rarity else 1
+end
+
+function Flight.skillKey(): string
+	return Config.SkillByTier[Flight.skinRarity()] or "magnet"
+end
+
+-- Signature skill: movement skills happen right here, the rest on the server.
+function Flight.useSkill()
+	local ready = player:GetAttribute("SkillReadyAt")
+	if typeof(ready) == "number" and ready > workspace:GetServerTimeNow() then
+		return
+	end
+	local key = Flight.skillKey()
+	if key == "dash" then
+		dashUntil = os.clock() + Config.Skills.dash.time
+		if st.mode ~= "air" then
+			st.mode = "air"
+			st.vy = 20
+		end
+	elseif key == "blink" then
+		local fwd = Vector3.new(-math.sin(st.yaw), 0, -math.cos(st.yaw))
+		local dist = Config.Skills.blink.dist
+		local hit = workspace:Spherecast(st.pos, F.Radius, fwd * dist, castParams)
+		if hit then
+			dist = math.max(0, hit.Distance - 2)
+		end
+		st.pos += fwd * dist
+	end
+	if Flight.puff then
+		Flight.puff(st.pos)
+	end
+	local remote = Remotes:WaitForChild("Skill") :: RemoteEvent
+	remote:FireServer()
+end
 local orbitYaw, orbitPitch, orbitAt, camZoom = 0, 0, 0, 1
 local orbitTouch: InputObject? = nil
 
@@ -364,11 +405,18 @@ local function step(dt: number)
 	local tx, tz = moveInput()
 	local turn = -tx
 	local ctrl = st.stun > 0 and 0.35 or 1
+	-- passive: rarer worn pigeons fly a bit faster; Turbo Dash multiplies speed for a moment
+	local skinRarity = Flight.skinRarity()
 	local wingsLv = attr("Tal_wings")
 	local cost = F.FlapCost * (1 - 0.1 * attr("Up_wing")) * (1 - 0.04 * wingsLv)
 	local slow = F.CarrySlow ^ attr("CarryCount") * Config.PvP.stolenSlow ^ attr("StolenCount")
 	local tal = Config.Talent("wings")
-	local bonus = 6 * attr("Up_speed") + (if tal then tal.per else 0) * wingsLv
+	local bonus = 6 * attr("Up_speed") + (if tal then tal.per else 0) * wingsLv + Config.SkillSpeedPer * (skinRarity - 1)
+	if os.clock() < dashUntil then
+		bonus += F.MaxSpeed * (Config.Skills.dash.speed - 1)
+		st.speed = math.max(st.speed, F.MaxSpeed * Config.Skills.dash.speed * 0.9)
+		st.sta = math.min(100, st.sta + 20 * dt)
+	end
 	Flight.drafting = st.mode == "air" and inWake(st.pos)
 	local draft = if Flight.drafting then Config.Draft.speed else 1
 	local maxSpeed = (F.MaxSpeed + bonus) * slow * draft
@@ -458,7 +506,21 @@ local function step(dt: number)
 		st.pitch = math.atan2(st.vy, math.max(8, st.speed)) * 0.8
 	end
 
-	local lim = Layout.EDGE + 30
+	-- city limits: a soft push back near the wall, a hard stop at it
+	local lim = Layout.LIMIT
+	local soft = lim - 30
+	local ax, az = math.abs(st.pos.X), math.abs(st.pos.Z)
+	if ax > soft or az > soft then
+		local toCenter = Vector3.new(-st.pos.X, 0, -st.pos.Z).Unit
+		local want = math.atan2(-toCenter.X, -toCenter.Z)
+		local diff = (want - st.yaw + math.pi) % (2 * math.pi) - math.pi
+		local depth = math.clamp((math.max(ax, az) - soft) / 30, 0, 1)
+		st.yaw += diff * math.min(1, dt * 3 * depth)
+		if depth > 0.8 and os.clock() > edgeSayAt and Flight.say then
+			edgeSayAt = os.clock() + 3
+			Flight.say(Config.T("edgeWarn"), st.pos + Vector3.new(0, 3, 0), Color3.fromRGB(255, 120, 90))
+		end
+	end
 	st.pos = Vector3.new(math.clamp(st.pos.X, -lim, lim), math.max(st.pos.Y, -10), math.clamp(st.pos.Z, -lim, lim))
 
 	local wobble = st.stun > 0 and math.sin(os.clock() * 30) * 0.3 or 0
@@ -598,6 +660,8 @@ function Flight.action(name: string, down: boolean)
 	elseif name == "coo" then
 		local cooRemote = Remotes:WaitForChild("Coo") :: RemoteEvent
 		cooRemote:FireServer()
+	elseif name == "skill" then
+		Flight.useSkill()
 	end
 end
 
@@ -610,6 +674,7 @@ local BINDS = {
 	{ "gust", Enum.KeyCode.G, Enum.KeyCode.ButtonL1 },
 	{ "grab", Enum.KeyCode.E, Enum.KeyCode.ButtonX },
 	{ "coo", Enum.KeyCode.Q, Enum.KeyCode.ButtonY },
+	{ "skill", Enum.KeyCode.V, Enum.KeyCode.DPadUp },
 }
 
 local function bindActions()

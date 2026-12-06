@@ -28,17 +28,17 @@ Config.Flight = {
 -- Rarity tiers: weight = spawn weight, income = coins per second in a coop, price = coins to recruit.
 Config.Rarities = {
 	{ key = "common", weight = 600, income = 1, price = 0, color = Color3.fromRGB(190, 196, 204) },
-	{ key = "uncommon", weight = 250, income = 3, price = 40, color = Color3.fromRGB(96, 214, 120) },
-	{ key = "rare", weight = 100, income = 9, price = 250, color = Color3.fromRGB(84, 160, 255) },
-	{ key = "epic", weight = 38, income = 28, price = 1500, color = Color3.fromRGB(176, 108, 255) },
-	{ key = "legendary", weight = 10, income = 90, price = 9000, color = Color3.fromRGB(255, 196, 40) },
-	{ key = "mythic", weight = 2, income = 320, price = 60000, color = Color3.fromRGB(255, 92, 170) },
-	{ key = "divine", weight = 0.5, income = 1100, price = 400000, color = Color3.fromRGB(255, 244, 170) },
-	{ key = "celestial", weight = 0.12, income = 4000, price = 2500000, color = Color3.fromRGB(120, 230, 255) },
-	{ key = "cosmic", weight = 0.03, income = 15000, price = 15000000, color = Color3.fromRGB(130, 80, 255) },
-	{ key = "galactic", weight = 0.008, income = 55000, price = 100000000, color = Color3.fromRGB(255, 100, 240) },
-	{ key = "secret", weight = 0.002, income = 220000, price = 700000000, color = Color3.fromRGB(60, 255, 140) },
-	{ key = "og", weight = 0, income = 1000000, price = 5000000000, color = Color3.fromRGB(255, 120, 30) },
+	{ key = "uncommon", weight = 250, income = 2, price = 40, color = Color3.fromRGB(96, 214, 120) },
+	{ key = "rare", weight = 100, income = 5, price = 250, color = Color3.fromRGB(84, 160, 255) },
+	{ key = "epic", weight = 38, income = 17, price = 1500, color = Color3.fromRGB(176, 108, 255) },
+	{ key = "legendary", weight = 10, income = 54, price = 9000, color = Color3.fromRGB(255, 196, 40) },
+	{ key = "mythic", weight = 2, income = 192, price = 60000, color = Color3.fromRGB(255, 92, 170) },
+	{ key = "divine", weight = 0.5, income = 660, price = 400000, color = Color3.fromRGB(255, 244, 170) },
+	{ key = "celestial", weight = 0.12, income = 2400, price = 2500000, color = Color3.fromRGB(120, 230, 255) },
+	{ key = "cosmic", weight = 0.03, income = 9000, price = 15000000, color = Color3.fromRGB(130, 80, 255) },
+	{ key = "galactic", weight = 0.008, income = 33000, price = 100000000, color = Color3.fromRGB(255, 100, 240) },
+	{ key = "secret", weight = 0.002, income = 132000, price = 700000000, color = Color3.fromRGB(60, 255, 140) },
+	{ key = "og", weight = 0, income = 600000, price = 5000000000, color = Color3.fromRGB(255, 120, 30) },
 }
 
 -- Breeds per rarity. Visual extras are interpreted by PigeonModel.
@@ -176,24 +176,24 @@ Config.Raid = { FirstAt = 180, Every = 360, Warning = 25, Duration = 90, LockHPP
 Config.InteractRange = 10
 -- Food pays base + this many seconds of your coop income, so it stays useful as you grow.
 Config.Food = {
-	crumb = { base = 5, secs = 2 },
-	fries = { base = 12, secs = 4 },
-	pizza = { base = 30, secs = 10 },
-	hotdog = { base = 40, secs = 12 },
-	donut = { base = 35, secs = 10 },
-	popcorn = { base = 25, secs = 8 },
-	burger = { base = 45, secs = 14 },
-	suit = { base = 15, secs = 3 },
-	coin = { base = 0, secs = 0 },
+	crumb = { base = 4, secs = 1 },
+	fries = { base = 8, secs = 2 },
+	pizza = { base = 21, secs = 5 },
+	hotdog = { base = 28, secs = 6 },
+	donut = { base = 24, secs = 5 },
+	popcorn = { base = 18, secs = 4 },
+	burger = { base = 31, secs = 7 },
+	suit = { base = 10, secs = 1.5 },
+	coin = { base = 1, secs = 0 },
 	-- nature
-	seed = { base = 4, secs = 1.5 },
-	berry = { base = 6, secs = 2 },
-	apple = { base = 15, secs = 4 },
-	worm = { base = 10, secs = 3 },
-	grasshopper = { base = 18, secs = 5 },
-	beetle = { base = 22, secs = 6 },
-	butterfly = { base = 30, secs = 8 },
-	goldbeetle = { base = 150, secs = 30 },
+	seed = { base = 3, secs = 0.75 },
+	berry = { base = 4, secs = 1 },
+	apple = { base = 10, secs = 2 },
+	worm = { base = 7, secs = 1.5 },
+	grasshopper = { base = 13, secs = 2.5 },
+	beetle = { base = 15, secs = 3 },
+	butterfly = { base = 21, secs = 4 },
+	goldbeetle = { base = 105, secs = 15 },
 }
 -- How many bugs roam at once, and how long fruit takes to grow back.
 Config.Bugs = { grasshopper = 12, beetle = 10, butterfly = 9, worm = 3 }
@@ -205,9 +205,9 @@ Config.MaxPizza = 8
 
 -- Fairness: free rewards for everyone, and protection for small coops.
 Config.GiftEvery = 600 -- seconds online between free gifts
-Config.GiftSecs = 90 -- a gift pays this many seconds of income (minimum GiftMin)
-Config.GiftMin = 150
-Config.DailyBase = 250 -- daily login reward x streak day (max 7)
+Config.GiftSecs = 50 -- a gift pays this many seconds of income (minimum GiftMin)
+Config.GiftMin = 80
+Config.DailyBase = 150 -- daily login reward x streak day (max 7)
 Config.ProtectIncome = 20 -- coops earning less than this per second can't be robbed
 Config.ProtectRatio = 3 -- nor can coops earning 3x less than the thief
 Config.RaidLuckSeconds = 180 -- winning a raid gives everyone free Server Luck
@@ -247,12 +247,12 @@ Config.Combat = {
 -- hp = health when challenged, range/cd = how they attack, guardRange/guardCd = as a coop guard,
 -- flies = can chase pigeons in the air, scale = model size, reward = coins for helping defeat it.
 Config.Creatures = {
-	{ key = "rat", hp = 50, speed = 16, range = 5, cd = 1.8, guardRange = 7, guardCd = 2.0, flies = false, reward = 120, duty = 600 },
-	{ key = "raccoon", hp = 110, speed = 18, range = 6, cd = 1.6, guardRange = 8, guardCd = 1.6, flies = false, reward = 300, duty = 720 },
-	{ key = "goose", hp = 200, speed = 20, range = 7, cd = 1.3, guardRange = 10, guardCd = 1.2, flies = false, reward = 700, duty = 900 },
-	{ key = "crow", hp = 160, speed = 30, range = 6, cd = 1.4, guardRange = 10, guardCd = 1.4, flies = true, scale = 1.3, reward = 600, duty = 900 },
-	{ key = "seagull", hp = 260, speed = 34, range = 7, cd = 1.2, guardRange = 12, guardCd = 1.1, flies = true, scale = 1.6, reward = 1500, duty = 1200 },
-	{ key = "hawk", hp = 600, speed = 44, range = 9, cd = 1.0, guardRange = 16, guardCd = 0.9, flies = true, scale = 2.4, reward = 5000, duty = 1500 },
+	{ key = "rat", hp = 50, speed = 16, range = 5, cd = 1.8, guardRange = 7, guardCd = 2.0, flies = false, reward = 84, duty = 600 },
+	{ key = "raccoon", hp = 110, speed = 18, range = 6, cd = 1.6, guardRange = 8, guardCd = 1.6, flies = false, reward = 210, duty = 720 },
+	{ key = "goose", hp = 200, speed = 20, range = 7, cd = 1.3, guardRange = 10, guardCd = 1.2, flies = false, reward = 490, duty = 900 },
+	{ key = "crow", hp = 160, speed = 30, range = 6, cd = 1.4, guardRange = 10, guardCd = 1.4, flies = true, scale = 1.3, reward = 420, duty = 900 },
+	{ key = "seagull", hp = 260, speed = 34, range = 7, cd = 1.2, guardRange = 12, guardCd = 1.1, flies = true, scale = 1.6, reward = 1050, duty = 1200 },
+	{ key = "hawk", hp = 600, speed = 44, range = 9, cd = 1.0, guardRange = 16, guardCd = 0.9, flies = true, scale = 2.4, reward = 3500, duty = 1500 },
 }
 Config.CreatureRespawn = 90
 -- duty = seconds a tamed creature guards your coop before it leaves (beat it again to re-hire)
@@ -277,10 +277,10 @@ Config.Vault = { slots = 3, lockHP = 150, hpPerLevel = 80, regenDelay = 12, rege
 -- grab by holding E (an attack interrupts the grab). Eggs hatch at your coop.
 -- base = model to scale up, eggMin/eggMax = rarity range of the chick, special = exclusive breed + chance.
 Config.WorldBosses = {
-	{ key = "ratking", tier = 3, weight = 50, base = "rat", scale = 3.5, flies = false, hpPer = 450, speed = 18, range = 9, cd = 1.4, reward = 1500, eggMin = 2, eggMax = 5 },
-	{ key = "goosezilla", tier = 4, weight = 30, base = "goose", scale = 3, flies = false, hpPer = 800, speed = 20, range = 12, cd = 1.2, reward = 4000, eggMin = 3, eggMax = 6 },
-	{ key = "thunderhawk", tier = 5, weight = 15, base = "hawk", scale = 4.5, flies = true, hpPer = 1400, speed = 38, range = 12, cd = 1.1, reward = 12000, eggMin = 4, eggMax = 7, special = "cyber", specialChance = 0.25 },
-	{ key = "kaijugull", tier = 6, weight = 5, base = "seagull", scale = 6.5, flies = true, hpPer = 2400, speed = 36, range = 15, cd = 1.0, reward = 40000, eggMin = 5, eggMax = 9, special = "phoenix", specialChance = 0.2 },
+	{ key = "ratking", tier = 3, weight = 50, base = "rat", scale = 3.5, flies = false, hpPer = 450, speed = 18, range = 9, cd = 1.4, reward = 1050, eggMin = 2, eggMax = 5 },
+	{ key = "goosezilla", tier = 4, weight = 30, base = "goose", scale = 3, flies = false, hpPer = 800, speed = 20, range = 12, cd = 1.2, reward = 2800, eggMin = 3, eggMax = 6 },
+	{ key = "thunderhawk", tier = 5, weight = 15, base = "hawk", scale = 4.5, flies = true, hpPer = 1400, speed = 38, range = 12, cd = 1.1, reward = 8400, eggMin = 4, eggMax = 7, special = "cyber", specialChance = 0.25 },
+	{ key = "kaijugull", tier = 6, weight = 5, base = "seagull", scale = 6.5, flies = true, hpPer = 2400, speed = 36, range = 15, cd = 1.0, reward = 28000, eggMin = 5, eggMax = 9, special = "phoenix", specialChance = 0.2 },
 }
 Config.WorldBossFirst = 600 -- seconds after the server starts
 Config.WorldBossGap = { 900, 1500 }
@@ -333,7 +333,21 @@ function Config.EggInfo(key: string)
 	return Config.CreatureEggs[key] or Config.SpecialEggs[key]
 end
 
-Config.Version = "1.8"
+Config.Version = "1.9"
+-- Signature skill (V / phone "Skill" button) depends on the rarity of the pigeon you wear (Style menu).
+-- Rarer pigeons also fly a little faster (+SkillSpeedPer max speed per tier above Common).
+Config.SkillByTier = { "magnet", "magnet", "dash", "fan", "shield", "quake", "meteor", "meteor", "vortex", "vortex", "blink", "blink" }
+Config.Skills = {
+	magnet = { cd = 30, radius = 30 }, -- eat all street food around you
+	dash = { cd = 14, speed = 1.7, time = 1.2 }, -- burst of speed
+	fan = { cd = 18, darts = 5, spread = 0.5 }, -- 5 feather darts in a fan
+	shield = { cd = 40, time = 4 }, -- can't be hit for a moment
+	quake = { cd = 32, radius = 18, damage = 70 }, -- shockwave: hurts creatures, knocks hostile pigeons
+	meteor = { cd = 40, radius = 22, damage = 130 }, -- fiery blast around you
+	vortex = { cd = 50, radius = 24, damage = 45, ticks = 3 }, -- black hole that pulses damage
+	blink = { cd = 12, dist = 36 }, -- teleport forward
+}
+Config.SkillSpeedPer = 1.5
 -- Experience Notification string asset ids (Creator Dashboard > Engagement > Notifications); "" = off
 Config.Notify = { egg = "", coins = "", party = "" }
 -- In-game offers: at most one popup every this many seconds, each kind at most every OfferEach
@@ -348,11 +362,11 @@ Config.FeedbackCooldown = 60
 Config.HelpKeys = {
 	{ "hk_space", "hd_flap" }, { "hk_wasd", "hd_steer" }, { "hk_shift", "hd_dive" }, { "hk_e", "hd_e" },
 	{ "hk_r", "hd_peck" }, { "hk_t", "hd_dart" }, { "hk_g", "hd_gust" }, { "hk_f", "hd_drop" },
-	{ "hk_q", "hd_coo" }, { "hk_mouse", "hd_cam" },
+	{ "hk_v", "hd_skill" }, { "hk_q", "hd_coo" }, { "hk_mouse", "hd_cam" },
 }
 Config.HelpTouch = {
 	{ "ht_stick", "hd_steer" }, { "btnFlap", "hd_flapTouch" }, { "btnDive", "hd_dive" }, { "btnInteract", "hd_e" },
-	{ "btnPeck", "hd_peck" }, { "btnDart", "hd_dart" }, { "btnGust", "hd_gust" }, { "btnDrop", "hd_dropTouch" },
+	{ "btnPeck", "hd_peck" }, { "btnDart", "hd_dart" }, { "btnGust", "hd_gust" }, { "btnDrop", "hd_dropTouch" }, { "btnSkill", "hd_skill" },
 	{ "ht_drag", "hd_cam" },
 }
 
@@ -393,42 +407,48 @@ end
 -- Enterable buildings (ground floor shells on city lots, door facing the street). Each has hostile
 -- staff, loot and/or a special function. pos = lot centre (Layout lots at block +-26).
 Config.Buildings = {
-	{ key = "pizza", pos = Vector3.new(186, 0, 26), food = "pizza", foodN = 6, staff = { "chef" }, color = Color3.fromRGB(200, 60, 40) },
-	{ key = "burger", pos = Vector3.new(186, 0, -26), food = "burger", foodN = 6, staff = { "chef" }, color = Color3.fromRGB(240, 170, 40) },
-	{ key = "mart", pos = Vector3.new(26, 0, -186), food = "fries", foodN = 10, staff = { "janitor", "janitor" }, color = Color3.fromRGB(60, 150, 90) },
-	{ key = "donut", pos = Vector3.new(-26, 0, -186), food = "donut", foodN = 8, staff = { "cop", "cop" }, color = Color3.fromRGB(240, 130, 180) },
-	{ key = "bank", pos = Vector3.new(-186, 0, -26), special = "vaultCoins", staff = { "guard", "guard" }, lasers = 3, color = Color3.fromRGB(70, 90, 130) },
-	{ key = "museum", pos = Vector3.new(-26, 0, 186), special = "goldenEgg", staff = { "guard", "guard" }, lasers = 4, color = Color3.fromRGB(200, 190, 160) },
-	{ key = "petshop", pos = Vector3.new(-186, 0, 186), special = "cages", staff = { "keeper" }, color = Color3.fromRGB(120, 200, 220) },
-	{ key = "gym", pos = Vector3.new(186, 0, -186), special = "bags", staff = { "lifter" }, color = Color3.fromRGB(60, 60, 70) },
-	{ key = "lab", pos = Vector3.new(-186, 0, -186), special = "mutator", staff = { "scientist" }, lasers = 2, color = Color3.fromRGB(180, 230, 210) },
-	{ key = "library", pos = Vector3.new(-26, 0, 134), special = "study", staff = { "librarian" }, color = Color3.fromRGB(140, 100, 70) },
-	{ key = "cinema", pos = Vector3.new(-134, 0, -26), food = "popcorn", foodN = 8, staff = { "usher" }, color = Color3.fromRGB(150, 40, 60) },
-	{ key = "subway", pos = Vector3.new(186, 0, 186), food = "crumb", foodN = 12, staff = { "subrat", "subrat", "subrat" }, color = Color3.fromRGB(90, 96, 104) },
+	{ key = "pizza", pos = Vector3.new(186, 0, 26), food = "pizza", foodN = 6, staff = { "chef", "chef" }, color = Color3.fromRGB(200, 60, 40) },
+	{ key = "burger", pos = Vector3.new(186, 0, -26), food = "burger", foodN = 6, staff = { "chef", "chef" }, color = Color3.fromRGB(240, 170, 40) },
+	{ key = "mart", pos = Vector3.new(26, 0, -186), food = "fries", foodN = 10, staff = { "janitor", "janitor", "guard" }, color = Color3.fromRGB(60, 150, 90) },
+	{ key = "donut", pos = Vector3.new(-26, 0, -186), food = "donut", foodN = 8, staff = { "cop", "cop", "cop" }, color = Color3.fromRGB(240, 130, 180) },
+	{ key = "bank", pos = Vector3.new(-186, 0, -26), special = "vaultCoins", staff = { "guard", "guard", "guard" }, lasers = 4, color = Color3.fromRGB(70, 90, 130) },
+	{ key = "museum", pos = Vector3.new(-26, 0, 186), special = "goldenEgg", staff = { "guard", "guard", "guard" }, lasers = 5, color = Color3.fromRGB(200, 190, 160) },
+	{ key = "petshop", pos = Vector3.new(-186, 0, 186), special = "cages", staff = { "keeper", "guard" }, color = Color3.fromRGB(120, 200, 220) },
+	{ key = "gym", pos = Vector3.new(186, 0, -186), special = "bags", staff = { "lifter", "lifter" }, color = Color3.fromRGB(60, 60, 70) },
+	{ key = "lab", pos = Vector3.new(-186, 0, -186), special = "mutator", staff = { "scientist", "scientist" }, lasers = 3, color = Color3.fromRGB(180, 230, 210) },
+	{ key = "library", pos = Vector3.new(-26, 0, 134), special = "study", staff = { "librarian", "librarian" }, color = Color3.fromRGB(140, 100, 70) },
+	{ key = "cinema", pos = Vector3.new(-134, 0, -26), food = "popcorn", foodN = 8, staff = { "usher", "usher" }, color = Color3.fromRGB(150, 40, 60) },
+	{ key = "subway", pos = Vector3.new(186, 0, 186), food = "crumb", foodN = 12, staff = { "subrat", "subrat", "subrat", "subrat" }, color = Color3.fromRGB(90, 96, 104) },
 }
 Config.BuildingSize = Vector3.new(40, 16, 40) -- interior shell
-Config.FoodRespawn = 25
-Config.VaultCoins = { n = 8, secs = 20, min = 40, every = 150 } -- each coin = max(min, income x secs)
-Config.GoldenEggEvery = 480
-Config.CageEvery = 240 -- per cage
+Config.FoodRespawn = 70
+-- Street food: a cap on how much lies around (grows a little per player), uneaten food rots away,
+-- and nothing new spawns while the cap is reached.
+Config.FoodCap = { base = 28, perPlayer = 5 }
+Config.FoodLife = 150
+Config.CrumbRespawn = 45
+Config.AMBIENT_FOOD = { crumb = true, fries = true, pizza = true, hotdog = true }
+Config.VaultCoins = { n = 6, secs = 10, min = 25, every = 300 } -- each coin = max(min, income x secs)
+Config.GoldenEggEvery = 900
+Config.CageEvery = 480 -- per cage
 Config.StudyXP = 40
 Config.StudyEvery = 120
-Config.BagXP = 4
+Config.BagXP = 3
 Config.Mutator = { pct = 0.5, min = 500, odds = { gold = 40, neon = 20, diamond = 10, rainbow = 5, galaxy = 1 } } -- cost = max(min, pigeon price x pct)
-Config.LaserSpeed = 0.7
+Config.LaserSpeed = 1.1
 
 -- Hostile building staff (humans) and subway rats. Stats like creatures; they never leave their building.
 Config.Staff = {
-	chef = { hp = 120, speed = 14, range = 6, cd = 1.6, reward = 250, outfit = { Color3.fromRGB(245, 245, 245), Color3.fromRGB(60, 60, 70), Color3.fromRGB(255, 255, 255) } },
-	janitor = { hp = 100, speed = 12, range = 7, cd = 1.8, reward = 200, outfit = { Color3.fromRGB(70, 130, 90), Color3.fromRGB(50, 80, 60), Color3.fromRGB(240, 200, 60) } },
-	cop = { hp = 220, speed = 18, range = 7, cd = 1.3, reward = 600, outfit = { Color3.fromRGB(40, 60, 120), Color3.fromRGB(30, 35, 60), Color3.fromRGB(30, 40, 90) } },
-	guard = { hp = 260, speed = 18, range = 7, cd = 1.2, reward = 800, outfit = { Color3.fromRGB(50, 50, 60), Color3.fromRGB(30, 30, 36), Color3.fromRGB(20, 20, 24) } },
-	keeper = { hp = 140, speed = 15, range = 6, cd = 1.5, reward = 350, outfit = { Color3.fromRGB(240, 170, 60), Color3.fromRGB(60, 80, 120), Color3.fromRGB(120, 200, 220) } },
-	lifter = { hp = 400, speed = 10, range = 8, cd = 2.0, reward = 900, scale = 1.4, outfit = { Color3.fromRGB(220, 40, 40), Color3.fromRGB(30, 30, 30), Color3.fromRGB(230, 180, 140) } },
-	scientist = { hp = 180, speed = 16, range = 6, cd = 1.4, reward = 600, outfit = { Color3.fromRGB(250, 250, 250), Color3.fromRGB(70, 70, 90), Color3.fromRGB(120, 255, 200) } },
-	librarian = { hp = 120, speed = 12, range = 9, cd = 1.6, reward = 300, outfit = { Color3.fromRGB(150, 80, 120), Color3.fromRGB(80, 60, 50), Color3.fromRGB(200, 200, 210) } },
-	usher = { hp = 130, speed = 15, range = 6, cd = 1.5, reward = 300, outfit = { Color3.fromRGB(150, 30, 40), Color3.fromRGB(30, 30, 30), Color3.fromRGB(230, 190, 60) } },
-	subrat = { hp = 60, speed = 17, range = 5, cd = 1.6, reward = 150, base = "rat" },
+	chef = { hp = 180, speed = 17, range = 6, cd = 1.6, reward = 150, outfit = { Color3.fromRGB(245, 245, 245), Color3.fromRGB(60, 60, 70), Color3.fromRGB(255, 255, 255) } },
+	janitor = { hp = 150, speed = 15, range = 7, cd = 1.8, reward = 120, outfit = { Color3.fromRGB(70, 130, 90), Color3.fromRGB(50, 80, 60), Color3.fromRGB(240, 200, 60) } },
+	cop = { hp = 330, speed = 21, range = 7, cd = 1.3, reward = 360, outfit = { Color3.fromRGB(40, 60, 120), Color3.fromRGB(30, 35, 60), Color3.fromRGB(30, 40, 90) } },
+	guard = { hp = 390, speed = 21, range = 7, cd = 1.2, reward = 480, outfit = { Color3.fromRGB(50, 50, 60), Color3.fromRGB(30, 30, 36), Color3.fromRGB(20, 20, 24) } },
+	keeper = { hp = 210, speed = 18, range = 6, cd = 1.5, reward = 210, outfit = { Color3.fromRGB(240, 170, 60), Color3.fromRGB(60, 80, 120), Color3.fromRGB(120, 200, 220) } },
+	lifter = { hp = 600, speed = 13, range = 8, cd = 2.0, reward = 540, scale = 1.4, outfit = { Color3.fromRGB(220, 40, 40), Color3.fromRGB(30, 30, 30), Color3.fromRGB(230, 180, 140) } },
+	scientist = { hp = 270, speed = 19, range = 6, cd = 1.4, reward = 360, outfit = { Color3.fromRGB(250, 250, 250), Color3.fromRGB(70, 70, 90), Color3.fromRGB(120, 255, 200) } },
+	librarian = { hp = 180, speed = 15, range = 9, cd = 1.6, reward = 180, outfit = { Color3.fromRGB(150, 80, 120), Color3.fromRGB(80, 60, 50), Color3.fromRGB(200, 200, 210) } },
+	usher = { hp = 195, speed = 18, range = 6, cd = 1.5, reward = 180, outfit = { Color3.fromRGB(150, 30, 40), Color3.fromRGB(30, 30, 30), Color3.fromRGB(230, 190, 60) } },
+	subrat = { hp = 90, speed = 20, range = 5, cd = 1.6, reward = 90, base = "rat" },
 }
 
 -- Tutorial: one step at a time, each pays out; the last step's egg is a guaranteed Epic.
@@ -893,6 +913,7 @@ S.en = {
 	tGoldenEgg = "The Museum put out its Golden Egg! Beware the lasers",
 	btnHelp = "Controls",
 	menu = "Menu",
+	edgeWarn = "City limits! Turn back",
 	btnLang = "Language",
 	langTitle = "Language",
 	langNext = "Language set! Menus fully switch the next time you join",
@@ -951,6 +972,28 @@ S.en = {
 	tFbSent = "Thanks! Feedback sent",
 	tFbWait = "Please wait a minute before sending more",
 	tDropLock = "LOCKED",
+	btnSkill = "Skill",
+	skillReady = "%s ready",
+	skillCd = "%s %s",
+	sk_magnet = "Crumb Magnet",
+	sk_fan = "Feather Storm",
+	sk_shield = "Golden Shield",
+	sk_quake = "Shockwave",
+	sk_meteor = "Meteor Blast",
+	sk_vortex = "Black Hole",
+	sk_blink = "Glitch Blink",
+	sk_magnet_d = "Eat all street food around you",
+	sk_dash_d = "A huge burst of speed",
+	sk_fan_d = "Fire 5 feather darts in a fan",
+	sk_shield_d = "Nothing can hit you for 4 seconds",
+	sk_quake_d = "Shockwave that hurts creatures and knocks back thieves",
+	sk_meteor_d = "Fiery blast that hurts everything hostile around you",
+	sk_vortex_d = "A black hole that pulses damage 3 times",
+	sk_blink_d = "Teleport forward",
+	hk_v = "V",
+	hd_skill = "Signature skill (changes with the rarity of the pigeon you wear in Style)",
+	skillTitle = "Signature skill: %s",
+	sk_dash = "Turbo Dash",
 	btnUpgrades = "Upgrades",
 	btnStore = "Store",
 	close = "Close",
@@ -1412,6 +1455,7 @@ S.zh = {
 	tGoldenEgg = "博物館擺出黃金蛋了！小心雷射",
 	btnHelp = "操作說明",
 	menu = "選單",
+	edgeWarn = "城市邊界！往回飛",
 	btnLang = "語言",
 	langTitle = "選擇語言",
 	langNext = "語言已切換！部分選單下次進遊戲時才會完全換掉",
@@ -1470,6 +1514,28 @@ S.zh = {
 	tFbSent = "謝謝！已送出",
 	tFbWait = "請等一分鐘再送",
 	tDropLock = "鎖定",
+	btnSkill = "技能",
+	skillReady = "%s 可用",
+	skillCd = "%s %s",
+	sk_magnet = "麵包屑磁鐵",
+	sk_dash = "渦輪衝刺",
+	sk_fan = "羽毛風暴",
+	sk_shield = "黃金護盾",
+	sk_quake = "震波",
+	sk_meteor = "流星爆擊",
+	sk_vortex = "黑洞",
+	sk_blink = "故障瞬移",
+	sk_magnet_d = "吃掉身邊所有路上的食物",
+	sk_dash_d = "超大爆發加速",
+	sk_fan_d = "扇形射出 5 支羽毛鏢",
+	sk_shield_d = "4 秒內不會被打中",
+	sk_quake_d = "震波打傷生物、震飛小偷",
+	sk_meteor_d = "火焰爆炸打傷身邊所有敵人",
+	sk_vortex_d = "黑洞連續造成 3 次傷害",
+	sk_blink_d = "往前瞬間移動",
+	hk_v = "V",
+	hd_skill = "招牌技能（依你在造型裡穿的鴿子稀有度而不同）",
+	skillTitle = "招牌技能：%s",
 	btnUpgrades = "升級",
 	btnStore = "商店",
 	close = "關閉",

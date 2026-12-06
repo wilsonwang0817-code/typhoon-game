@@ -11,6 +11,8 @@ Layout.CURB = 0.6 -- sidewalk height
 Layout.BL = { -320, -160, 0, 160, 320 }
 Layout.ROADS = { -400, -240, -80, 80, 240, 400 }
 Layout.EDGE = 470
+-- City limits: pigeons are turned back at LIMIT (a glowing wall marks it), the camera and minimap use it too
+Layout.LIMIT = 400
 
 Layout.PARK = Vector3.new(0, 0, 0)
 Layout.NEST = Vector3.new(10, 4, 30)

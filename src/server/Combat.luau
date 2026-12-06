@@ -102,6 +102,14 @@ local function onDart(player: Player, dir: any)
 	end
 	player:SetAttribute("Darts", c.n)
 	local d = if typeof(dir) == "Vector3" and dir.Magnitude > 0.1 then dir.Unit else root.CFrame.LookVector
+	Combat.spawnDart(player, d, Color3.fromRGB(235, 245, 255))
+end
+
+function Combat.spawnDart(player: Player, d: Vector3, color: Color3)
+	local root = PS.getRoot(player)
+	if not root then
+		return
+	end
 	local from = root.Position + d * 2.5
 	local part = Instance.new("Part")
 	part.Name = "FeatherDart"
@@ -111,7 +119,7 @@ local function onDart(player: Player, dir: any)
 	part.CanTouch = false
 	part.CastShadow = false
 	part.Material = Enum.Material.Neon
-	part.Color = Color3.fromRGB(235, 245, 255)
+	part.Color = color
 	part.Size = Vector3.new(0.35, 0.12, 1.6)
 	part.CFrame = CFrame.lookAt(from, from + d)
 	part.Parent = workspace:FindFirstChild("Effects") or workspace

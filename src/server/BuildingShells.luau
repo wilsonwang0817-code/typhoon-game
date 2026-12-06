@@ -199,8 +199,8 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 		vd.Name = "VaultDoor"
 		local pile = P(m, Vector3.new(6, 1, 6), at(0, 0.5, 15), Color3.fromRGB(255, 200, 50), M.Foil)
 		pile.Name = "GoldPile"
-		for i = 1, 3 do
-			laser(i, 3)
+		for i = 1, def.lasers or 3 do
+			laser(i, def.lasers or 3)
 		end
 	elseif k == "museum" then
 		for _, px in { -14, 14 } do
@@ -224,8 +224,8 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 		glass.Transparency = 0.85
 		glass.CanCollide = false
 		glass.CanQuery = false
-		for i = 1, 4 do
-			laser(i, 4)
+		for i = 1, def.lasers or 4 do
+			laser(i, def.lasers or 4)
 		end
 	elseif k == "petshop" then
 		for i, cx in { -12, 0, 12 } do
@@ -260,8 +260,8 @@ function BuildingShells.build(parent: Instance, def: any, outX: number, outZ: nu
 			P(m, Vector3.new(8, 3.4, 4), at(tx, 1.7, 0), Color3.fromRGB(230, 235, 240), M.Metal)
 			P(m, Vector3.new(1, 1.4, 1), at(tx, 4.1, 0), Color3.fromRGB(120, 255, 120), M.Neon)
 		end
-		for i = 1, 2 do
-			laser(i, 2)
+		for i = 1, def.lasers or 2 do
+			laser(i, def.lasers or 2)
 		end
 	elseif k == "library" then
 		for _, sx in { -15, -9, 9, 15 } do

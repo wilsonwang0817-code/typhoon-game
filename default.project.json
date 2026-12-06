@@ -76,6 +76,9 @@
         },
         "SetLang": {
           "$className": "RemoteEvent"
+        },
+        "Skill": {
+          "$className": "RemoteEvent"
         }
       }
     },

@@ -54,6 +54,7 @@ local function spawnFood(kind: string, pos: Vector3): Model
 	local m = Instance.new("Model")
 	m.Name = kind
 	m:SetAttribute("Kind", kind)
+	m:SetAttribute("Born", os.clock())
 	local core
 	if kind == "crumb" then
 		for i = 1, 5 do
@@ -145,6 +146,41 @@ end
 local function foodValue(player: Player, kind: string): number
 	local f = Config.Food[kind] or Config.Food.crumb
 	return f.base + math.floor(PS.attrN(player, "Income", 0) * f.secs)
+end
+
+-- Is there room for more street food? (shop food, coins and events don't count)
+local function ambientRoom(): boolean
+	local n = 0
+	for _, m in folders.Food:GetChildren() do
+		if Config.AMBIENT_FOOD[m:GetAttribute("Kind")] and not m:GetAttribute("Shop") then
+			n += 1
+		end
+	end
+	return n < Config.FoodCap.base + Config.FoodCap.perPlayer * #Players:GetPlayers()
+end
+
+local function playerNear(pos: Vector3, r: number): boolean
+	for _, p in Players:GetPlayers() do
+		local root = PS.getRoot(p)
+		if root and (root.Position - pos).Magnitude < r then
+			return true
+		end
+	end
+	return false
+end
+
+-- Uneaten street food rots away (unless someone is right next to it).
+local function rotFood()
+	local t = os.clock()
+	for _, m in folders.Food:GetChildren() do
+		local born = m:GetAttribute("Born")
+		if Config.AMBIENT_FOOD[m:GetAttribute("Kind")] and not m:GetAttribute("Shop") and typeof(born) == "number" and t - born > Config.FoodLife then
+			local pp = m:IsA("Model") and m.PrimaryPart
+			if not pp or not playerNear(pp.Position, 40) then
+				m:Destroy()
+			end
+		end
+	end
 end
 
 local function countFood(kind: string, near: Vector3?, radius: number?): number
@@ -759,6 +795,16 @@ function WorldService.trash(player: Player, m: Model)
 end
 
 -- Eat a food model (pickup, fruit, bug...): combo bonus, coins, respawn crumbs.
+-- Crumb Magnet skill: eat every piece of street food (not shop food or coins) around you.
+function WorldService.vacuum(player: Player, pos: Vector3, radius: number)
+	for _, m in folders.Food:GetChildren() do
+		local pp = m:IsA("Model") and m.PrimaryPart
+		if pp and Config.AMBIENT_FOOD[m:GetAttribute("Kind")] and not m:GetAttribute("Shop") and (pp.Position - pos).Magnitude < radius then
+			WorldService.consume(player, m :: Model)
+		end
+	end
+end
+
 function WorldService.consume(player: Player, m: Model)
 	if m.Parent ~= folders.Food then
 		return
@@ -791,8 +837,10 @@ function WorldService.consume(player: Player, m: Model)
 	PS.track(player, if Config.Bugs[kind] or kind == "goldbeetle" then "bug" else "eat", 1)
 	PS.say(player, "+" .. v, if kind == "goldbeetle" then Color3.fromRGB(255, 200, 40) else Color3.fromRGB(255, 220, 90))
 	if kind == "crumb" then
-		task.delay(20, function()
-			spawnFood("crumb", randomCrumbPos())
+		task.delay(Config.CrumbRespawn, function()
+			if ambientRoom() then
+				spawnFood("crumb", randomCrumbPos())
+			end
 		end)
 	end
 end
@@ -844,8 +892,12 @@ function WorldService.knockNPCs(pos: Vector3, radius: number)
 end
 
 -- Used by events (bread rain, wedding rice).
-function WorldService.dropFood(kind: string, pos: Vector3): Model
-	return spawnFood(kind, pos)
+function WorldService.dropFood(kind: string, pos: Vector3, shop: boolean?): Model
+	local m = spawnFood(kind, pos)
+	if shop then
+		m:SetAttribute("Shop", true)
+	end
+	return m
 end
 
 function WorldService.randomFoodSpot(): Vector3
@@ -874,8 +926,9 @@ local function stepFeeders(dt: number)
 	for _, f in feeders do
 		f.t -= dt
 		if f.t <= 0 then
-			f.t = rng:NextNumber(6, 11)
-			if countFood("crumb", f.pos, 16) < 8 then
+			f.t = rng:NextNumber(12, 20)
+			-- grandmas only feed when a pigeon is around to see it
+			if countFood("crumb", f.pos, 16) < 5 and playerNear(f.pos, 80) and ambientRoom() then
 				for _ = 1, 3 do
 					local side = Vector3.new(f.look.Z, 0, -f.look.X)
 					spawnFood("crumb", f.pos + f.look * rng:NextNumber(4, 10) + side * rng:NextNumber(-5, 5))
@@ -892,10 +945,14 @@ local extraT = 0
 local function stepExtraFood(dt: number)
 	stepFeeders(dt)
 	extraT += dt
-	if extraT < 6 then
+	if extraT < 10 then
 		return
 	end
 	extraT = 0
+	rotFood()
+	if not ambientRoom() then
+		return
+	end
 	-- rooftop pizza: rewards exploring high places
 	if countFood("pizza") < Config.MaxPizza then
 		local roof = randomRoof()
@@ -923,7 +980,7 @@ function WorldService.start(playerService: any, raidService: any, creatureServic
 	dropParams.FilterDescendantsInstances = { folders.Effects, folders.Food }
 	groundParams.FilterDescendantsInstances = { folders.Effects, folders.Food, folders.NPCs, folders.Cats, folders.Traffic }
 
-	for _ = 1, 60 do
+	for _ = 1, 25 do
 		spawnFood("crumb", randomCrumbPos())
 	end
 	roofParams.FilterDescendantsInstances = { folders.Effects, folders.Food, folders.NPCs, folders.Cats, folders.Traffic, folders.TrashCans }

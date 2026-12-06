@@ -170,7 +170,7 @@ local function stepShop(shop: Shop, t: number)
 					sp.at = t + Config.FoodRespawn
 				elseif t >= sp.at then
 					sp.at = 0
-					sp.food = World.dropFood(def.food, sp.part.Position)
+					sp.food = World.dropFood(def.food, sp.part.Position, true)
 				end
 			end
 		end

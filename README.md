@@ -2,7 +2,7 @@
 
 一款搞笑的 Roblox 多人鴿子遊戲。每個玩家都是一隻鴿子，在美式城市裡招募野鴿，帶回自己的屋頂鴿舍賺錢，也能偷別人的鴿子；PEST CONTROL 掃蕩時，全伺服器要合作打破鳥籠，把被抓走的鴿子救回來。
 
-> 狀態：v1.8 原型。介面會依 Roblox 語言設定自動切換英文或繁體中文。
+> 狀態：v1.9 原型。介面會依 Roblox 語言設定自動切換英文或繁體中文。
 
 ## 玩法循環
 
@@ -381,3 +381,9 @@ rojo build default.project.json -o build/PigeonEmpire.rbxl
 - 情境推薦：蛋櫃滿時推大蛋櫃、被打昏時推泡泡護盾、遊玩 10 分鐘後推一次新手禮包，每種最多 10 分鐘一次。
 - 開發者商品的收據會記在 DataStore（`PigeonEmpire_Receipts_v1`），同一筆購買只會發一次。
 - 每筆購買會送 AnalyticsService 自訂事件 `Purchase_<商品>`，可以在 Creator Dashboard 的分析頁看。
+
+## 招牌技能與雷達（v1.9）
+- 技能由「造型」裡穿的鴿子稀有度決定（`Config.SkillByTier`、`Config.Skills`）：普通～不常見 麵包屑磁鐵、稀有 渦輪衝刺、史詩 羽毛風暴、傳說 黃金護盾、神話 震波、7–8 階 流星爆擊、9–10 階 黑洞、11–12 階 故障瞬移
+- 按鍵：電腦 V、手柄 十字鍵上、手機「技能」鍵；冷卻由伺服器 `SkillService` 檢查（屬性 `SkillReadyAt`）
+- 雷達在 `src/client/Radar.luau`，範圍 170／340，點擊切換
+- 城市邊界 `Layout.LIMIT = 400`

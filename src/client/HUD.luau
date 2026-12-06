@@ -11,6 +11,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local PigeonModel = require(Shared:WaitForChild("PigeonModel"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Radar = require(script.Parent:WaitForChild("Radar"))
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -257,6 +258,7 @@ function HUD.start(Flight, Interact, audio)
 	local carryText = text(status, { TextSize = 15, LayoutOrder = 2 })
 	local coopText = text(status, { TextSize = 15, LayoutOrder = 3, TextColor3 = MUTE })
 	local atkText = text(status, { TextSize = 14, LayoutOrder = 4, TextColor3 = Color3.fromRGB(60, 110, 170) })
+	local skillText = text(status, { TextSize = 14, LayoutOrder = 4, TextColor3 = Color3.fromRGB(150, 80, 220) })
 	local lvRow = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = 0 }, status)
 	hlist(lvRow, 8)
 	local lvText = text(lvRow, { TextSize = 15, LayoutOrder = 1, TextColor3 = Color3.fromRGB(40, 110, 190) })
@@ -270,6 +272,14 @@ function HUD.start(Flight, Interact, audio)
 	padding(quest, 12, 8)
 	vlist(quest, 4)
 	local qTitle = text(quest, { Font = Enum.Font.FredokaOne, TextSize = 18, LayoutOrder = 1 })
+	-- tap the quest card to fold it (folded by default on phones to keep the screen clear)
+	local questOpen = not UserInputService.TouchEnabled
+	quest.Active = true
+	quest.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			questOpen = not questOpen
+		end
+	end)
 	local qLines: { TextLabel } = {}
 	for i = 1, 4 do
 		qLines[i] = text(quest, { TextSize = 14, LayoutOrder = 1 + i, TextColor3 = MUTE }, UDim.new(0, 250))
@@ -280,12 +290,25 @@ function HUD.start(Flight, Interact, audio)
 	local qBoost = text(quest, { TextSize = 13, LayoutOrder = 10, TextColor3 = Color3.fromRGB(60, 140, 210), Visible = false })
 
 	-- left: menu buttons
-	local menu = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.45, 0), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY }, gui)
+	-- left column: radar, then [☰ Menu][Store], then the folding menu
+	local leftCol = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 8), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY }, gui)
+	vlist(leftCol, 8)
+	addScale(leftCol)
+	Radar.mount(leftCol, if UserInputService.TouchEnabled then 130 else 170, function()
+		return if Flight.state.ready then Flight.state.pos else nil
+	end)
+	local menuBar = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = 2 }, leftCol)
+	hlist(menuBar, 6)
+	local menu = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = 3, Visible = false }, leftCol)
 	vlist(menu, 8)
-	addScale(menu)
+	local menuToggle = button(menuBar, "☰ " .. Config.T("menu"), PAPER, 90)
+	menuToggle.LayoutOrder = 1
+	menuToggle.Activated:Connect(function()
+		menu.Visible = not menu.Visible
+	end)
 	local bUp = button(menu, Config.T("btnUpgrades"), TAXI, 150)
 	bUp.LayoutOrder = 1
-	local bStore = button(menu, Config.T("btnStore"), Color3.fromRGB(140, 230, 150), 150)
+	local bStore = button(menuBar, Config.T("btnStore"), Color3.fromRGB(140, 230, 150), 90)
 	bStore.LayoutOrder = 2
 	local bGift = button(menu, Config.T("btnGift"), Color3.fromRGB(255, 170, 200), 150)
 	bGift.LayoutOrder = 5
@@ -1230,16 +1253,8 @@ function HUD.start(Flight, Interact, audio)
 	local dartBtn: TextButton? = nil
 	local grabBtn: TextButton? = nil
 	local gustBtn: TextButton? = nil
+	local skillBtn: TextButton? = nil
 	if touchUI then
-		menu.Position = UDim2.new(0, 12, 0.3, 50)
-		-- phones: the long menu folds behind one button so the screen stays clear
-		menu.Visible = false
-		local mt = button(gui, "☰ " .. Config.T("menu"), PAPER, 120)
-		mt.Position = UDim2.new(0, 12, 0.3, 0)
-		addScale(mt)
-		mt.Activated:Connect(function()
-			menu.Visible = not menu.Visible
-		end)
 		toast.AnchorPoint = Vector2.new(0.5, 0.5)
 		toast.Position = UDim2.new(0.5, 0, 0.6, 0)
 		local pad = new("Frame", { Size = UDim2.fromOffset(170, 170), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -24), BackgroundColor3 = PAPER, BackgroundTransparency = 0.5 }, gui)
@@ -1292,6 +1307,7 @@ function HUD.start(Flight, Interact, audio)
 			{ "gust", "btnGust", CW - 300, CH - 214, 66, Color3.fromRGB(190, 240, 210) },
 			{ "grab", "btnInteract", CW - 200, CH - 270, 78, Color3.fromRGB(140, 230, 150) },
 			{ "coo", "btnCoo", CW - 60, CH - 262, 48, PAPER },
+			{ "skill", "btnSkill", CW - 296, CH - 58, 58, Color3.fromRGB(205, 160, 255) },
 		}
 		for _, l in layout do
 			local b = new("TextButton", {
@@ -1322,6 +1338,9 @@ function HUD.start(Flight, Interact, audio)
 			end)
 			if name == "grab" then
 				grabBtn = b
+			end
+			if name == "skill" then
+				skillBtn = b
 			end
 			if name == "dart" then
 				dartBtn = b
@@ -1359,6 +1378,16 @@ function HUD.start(Flight, Interact, audio)
 		if gustBtn then
 			gustBtn.Text = if gustLeft > 0 then tostring(gustLeft) else Config.T("btnGust")
 		end
+		local skKey = Flight.skillKey()
+		local skLeft = math.max(0, math.ceil(num("SkillReadyAt") - t))
+		local skName = Config.T("sk_" .. skKey)
+		skillText.Text = "✦ " .. (if skLeft > 0 then Config.T("skillCd", skName, skLeft .. "s") else Config.T("skillReady", skName))
+		if skillBtn then
+			skillBtn.Text = if skLeft > 0 then tostring(skLeft) else Config.T("btnSkill")
+			skillBtn.BackgroundTransparency = if skLeft > 0 then 0.5 else 0.1
+		end
+		-- the menu button blinks when there are unspent talent points
+		menuToggle.BackgroundColor3 = if not menu.Visible and num("TalentPts") > 0 and math.floor(os.clock() * 2) % 2 == 0 then TAXI else PAPER
 		local coinsNow = num("Coins")
 		coinText.Text = Config.Short(coinsNow)
 		if lastCoins >= 0 and coinsNow > lastCoins then
@@ -1438,7 +1467,7 @@ function HUD.start(Flight, Interact, audio)
 			qLines[4].TextColor3 = MUTE
 		end
 		local playAt = num("PlayNextAt")
-		qPlay.Visible = playAt > 0
+		qPlay.Visible = playAt > 0 and questOpen
 		if playAt > 0 then
 			qPlay.Text = Config.T("playNext", Config.Clock(playAt - os.time()))
 		end
@@ -1457,6 +1486,13 @@ function HUD.start(Flight, Interact, audio)
 		end
 		qBoost.Visible = #boosts > 0
 		qBoost.Text = table.concat(boosts, "   ")
+		qTitle.Text ..= if questOpen then "  ▾" else "  ▸"
+		if not questOpen then
+			for i = 1, 4 do
+				qLines[i].Visible = false
+			end
+			qLounge.Visible = false
+		end
 		local reb = num("Rebirths")
 		local rcost = Config.RebirthCost(reb)
 		if HUD.offer and num("Coins") >= rcost * 0.7 and num("Coins") < rcost then
@@ -1478,6 +1514,9 @@ function HUD.start(Flight, Interact, audio)
 			end
 			weekText.TextColor3 = PAPER
 		end
+		local pn = workspace:GetAttribute("PartyNext")
+		local partySoon = workspace:GetAttribute("Party") == true or (typeof(pn) == "number" and pn - os.time() < 1800)
+		weekText.Visible = partySoon or questOpen
 		weekText.Text = wline
 
 		-- world boss banner

@@ -677,6 +677,13 @@ function PlayerService.dropEgg(key: string, pos: Vector3)
 	end
 end
 
+function PlayerService.setInvulnerable(player: Player, secs: number)
+	local s = state[player]
+	if s then
+		s.invUntil = math.max(s.invUntil, os.clock() + secs)
+	end
+end
+
 function PlayerService.isInvulnerable(player: Player): boolean
 	local s = state[player]
 	return s == nil or os.clock() < s.invUntil
@@ -1654,6 +1661,12 @@ function PlayerService.start(services: any)
 			if n % 20 == 0 then
 				for _, p in Players:GetPlayers() do
 					expireGuards(p)
+					-- anyone far outside the city limits (exploit / glitch) goes back home
+					local r = PlayerService.getRoot(p)
+					local plot = PlayerService.plotOf(p)
+					if r and plot and (math.abs(r.Position.X) > Layout.LIMIT + 40 or math.abs(r.Position.Z) > Layout.LIMIT + 40) then
+						Net.teleport(p, Layout.plotSpawn(plot))
+					end
 				end
 			end
 			if n % 480 == 0 then
