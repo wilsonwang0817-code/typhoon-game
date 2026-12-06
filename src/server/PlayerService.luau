@@ -1097,6 +1097,7 @@ local function saveData(player: Player)
 		vip = player:GetAttribute("VIP") == true,
 		offlinePass = player:GetAttribute("OfflinePass") == true,
 		starter = player:GetAttribute("StarterBought") == true,
+		firstCoins = player:GetAttribute("FirstCoinsDone") == true,
 		firsts = (function()
 			local out = {}
 			for k, v in player:GetAttributes() do
@@ -1206,6 +1207,7 @@ local function onPlayerAdded(player: Player)
 	local safe = if isNew then Config.NewPlayerSafe else math.max(0, tonumber(data.safeLeft) or 0)
 	player:SetAttribute("SafeUntil", now() + safe)
 	player:SetAttribute("StarterBought", data.starter == true)
+	player:SetAttribute("FirstCoinsDone", data.firstCoins == true)
 	if typeof(data.firsts) == "table" then
 		for _, k in data.firsts do
 			if typeof(k) == "string" and string.sub(k, 1, 6) == "First_" then
@@ -1364,6 +1366,10 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
+	if deps.Notify then
+		local plot = PlayerService.plotOf(player)
+		deps.Notify.schedule(player, if deps.Vault then deps.Vault.serialize(plot) else nil, attrN(player, "Income", 0))
+	end
 	saveData(player)
 	local s = state[player]
 	if s then

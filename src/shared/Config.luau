@@ -333,7 +333,14 @@ function Config.EggInfo(key: string)
 	return Config.CreatureEggs[key] or Config.SpecialEggs[key]
 end
 
-Config.Version = "1.7"
+Config.Version = "1.8"
+-- Experience Notification string asset ids (Creator Dashboard > Engagement > Notifications); "" = off
+Config.Notify = { egg = "", coins = "", party = "" }
+-- In-game offers: at most one popup every this many seconds, each kind at most every OfferEach
+Config.OfferGap = 300
+Config.OfferEach = 900
+-- First coin purchase gives double coins
+Config.FirstCoinsMult = 2
 Config.FeedbackMax = 300
 Config.FeedbackCooldown = 60
 
@@ -886,6 +893,16 @@ S.en = {
 	tGoldenEgg = "The Museum put out its Golden Egg! Beware the lasers",
 	btnHelp = "Controls",
 	menu = "Menu",
+	firstBuyTag = "First buy x2",
+	tFirstBuy = "First purchase bonus: double coins! +%s",
+	tBoughtSocial = "%s got %s!",
+	offerParty = "Luck x3 right now: the best moment for a Premium Egg",
+	offerBoss = "Boss incoming! Quick Claws grab eggs 40% faster",
+	offerHatch = "Don't want to wait? Instant Hatch finishes every egg",
+	offerLock = "Someone's pecking your vault! Lock Repair makes it unbreakable for 5 min",
+	offerGuard = "Guard left? Overtime Pay keeps all guards 30 min longer",
+	offerBag = "Feet full? The Pigeon Backpack carries +1 forever",
+	offerRebirth = "Almost ready to rebirth: a Coin Sack gets you there (first buy x2)",
 	btnFeedback = "Feedback",
 	helpOpen = "How to play (controls)",
 	helpTitle = "Controls",
@@ -1392,6 +1409,16 @@ S.zh = {
 	tGoldenEgg = "博物館擺出黃金蛋了！小心雷射",
 	btnHelp = "操作說明",
 	menu = "選單",
+	firstBuyTag = "首購 x2",
+	tFirstBuy = "首購加碼：金幣雙倍！+%s",
+	tBoughtSocial = "%s 買了 %s！",
+	offerParty = "現在幸運 x3：最適合抽高級蛋的時候",
+	offerBoss = "BOSS 要來了！快手爪搶蛋快 40%",
+	offerHatch = "不想等？立即孵化讓蛋全部孵好",
+	offerLock = "有人在啄你的蛋櫃！修鎖讓它 5 分鐘打不壞",
+	offerGuard = "保鑣下班了？加班費讓所有保鑣多值勤 30 分鐘",
+	offerBag = "腳滿了？鴿子背包永久多帶 1 隻",
+	offerRebirth = "快可以重生了：買一袋錢袋就夠（首購 x2）",
 	btnFeedback = "意見回饋",
 	helpOpen = "怎麼玩（操作說明）",
 	helpTitle = "操作說明",

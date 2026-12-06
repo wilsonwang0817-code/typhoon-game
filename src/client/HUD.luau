@@ -346,10 +346,25 @@ function HUD.start(Flight, Interact, audio)
 				Audio.play("alarm", nil, 0.9)
 			end
 		end
-		if k == "tVaultFull" and HUD.offer then
-			HUD.offer("vaultPlus", "offerVault")
-		elseif k == "tKO" and HUD.offer then
-			HUD.offer("koShield", "offerKO")
+		-- in-game offers tied to what just happened (rate limited inside HUD.offer)
+		local OFFERS = {
+			tVaultFull = { "vaultPlus", "offerVault" },
+			tKO = { "koShield", "offerKO" },
+			tPartyOn = { "premiumEgg", "offerParty" },
+			bossWarn = { "grabBoost", "offerBoss" },
+			tVaultStored = { "instantHatch", "offerHatch" },
+			tVaultHit = { "lockRepair", "offerLock" },
+			tGuardOff = { "guardExtend", "offerGuard" },
+			tCarryFull = { "bag", "offerBag" },
+		}
+		if k == "tVaultStored" and HUD.askNotify then
+			task.delay(2, HUD.askNotify)
+		end
+		local o = OFFERS[k]
+		if o and HUD.offer then
+			task.delay(if k == "tKO" then 2 else 4, function()
+				HUD.offer(o[1], o[2])
+			end)
 		end
 		if k == "tStolenFrom" or k == "tVaultHit" or k == "tVaultOpen" or k == "tEggStolen" then
 			if Audio then
@@ -546,6 +561,9 @@ function HUD.start(Flight, Interact, audio)
 				if it.random then
 					title ..= "  [" .. Config.T("oddsTag") .. "]"
 				end
+				if string.sub(it.key, 1, 5) == "coins" and not player:GetAttribute("FirstCoinsDone") then
+					title ..= "  🎁 " .. Config.T("firstBuyTag")
+				end
 				local desc = Config.T("store_" .. it.key .. "_d")
 				local gk = if it.key == "eggRare" then "rare" elseif it.key == "premiumEgg" then "premium" elseif it.key == "premiumEgg10" then "premium10" else nil
 				if gk then
@@ -712,7 +730,7 @@ function HUD.start(Flight, Interact, audio)
 	local offerNo = button(offerRow, Config.T("offerLater"), PAPER, 130)
 	offerNo.LayoutOrder = 2
 	local offerKey = ""
-	local offerAt: { [string]: number } = {}
+	local offerAt: { [string]: number } = { _any = os.clock() + 120 }
 	local function offer(key: string, bodyKey: string)
 		local it = nil
 		for _, x in Config.Store do
@@ -723,10 +741,11 @@ function HUD.start(Flight, Interact, audio)
 		if not it or it.id == 0 or (it.attr and player:GetAttribute(it.attr)) then
 			return
 		end
-		if os.clock() < (offerAt[key] or 0) or offerCard.Visible then
+		if os.clock() < (offerAt[key] or 0) or os.clock() < (offerAt._any or 0) or offerCard.Visible then
 			return
 		end
-		offerAt[key] = os.clock() + 600
+		offerAt[key] = os.clock() + Config.OfferEach
+		offerAt._any = os.clock() + Config.OfferGap
 		offerKey = key
 		offerTitle.Text = Config.T("offerTitle") .. " · " .. Config.T("store_" .. key)
 		offerBody.Text = Config.T(bodyKey)
@@ -746,6 +765,27 @@ function HUD.start(Flight, Interact, audio)
 		offerCard.Visible = false
 	end)
 	HUD.offer = offer
+
+	-- ask (once per session, the prompt itself is limited by Roblox) to allow notifications,
+	-- e.g. "your egg hatched" while away. Never required to play.
+	local askedNotify = false
+	local function askNotify()
+		if askedNotify then
+			return
+		end
+		askedNotify = true
+		local ENS = game:GetService("ExperienceNotificationService")
+		local ok, can = pcall(function()
+			return ENS:CanPromptOptInAsync()
+		end)
+		if ok and can then
+			pcall(function()
+				ENS:PromptOptIn()
+			end)
+		end
+	end
+	HUD.askNotify = askNotify
+	task.delay(900, askNotify)
 	-- starter pack: once, some minutes into play
 	task.delay(Config.Boost.starterOfferAfter, function()
 		if not player:GetAttribute("StarterBought") and not player:GetAttribute("StarterSeen") then
@@ -1397,6 +1437,10 @@ function HUD.start(Flight, Interact, audio)
 		qBoost.Visible = #boosts > 0
 		qBoost.Text = table.concat(boosts, "   ")
 		local reb = num("Rebirths")
+		local rcost = Config.RebirthCost(reb)
+		if HUD.offer and num("Coins") >= rcost * 0.7 and num("Coins") < rcost then
+			HUD.offer("coinsM", "offerRebirth")
+		end
 		bReb.Text = if reb > 0 then Config.T("btnRebirth") .. " " .. reb else Config.T("btnRebirth")
 
 		-- weekly breed + party countdown

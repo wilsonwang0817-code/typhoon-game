@@ -59,6 +59,18 @@ local function scaled(player: Player, spec: { min: number, secs: number }): numb
 	return math.max(spec.min, math.floor(PS.attrN(player, "Income", 0) * spec.secs))
 end
 
+-- Coin packs: the very first one pays double.
+local function coinPack(player: Player, spec: { min: number, secs: number }): boolean
+	local v = scaled(player, spec)
+	if not player:GetAttribute("FirstCoinsDone") then
+		v *= Config.FirstCoinsMult
+		player:SetAttribute("FirstCoinsDone", true)
+		Net.toast(player, "tFirstBuy", Config.Short(v))
+	end
+	PS.addCoins(player, v)
+	return true
+end
+
 local function extendAttr(player: Player, attr: string, secs: number)
 	local cur = PS.attrN(player, attr, 0)
 	player:SetAttribute(attr, math.max(cur, now()) + secs)
@@ -149,16 +161,13 @@ end
 -- What each developer product does. Returning false/erroring = not granted (Roblox retries later).
 local GRANT: { [string]: (Player) -> boolean? } = {
 	coinsS = function(p)
-		PS.addCoins(p, scaled(p, B.coinsS))
-		return true
+		return coinPack(p, B.coinsS)
 	end,
 	coinsM = function(p)
-		PS.addCoins(p, scaled(p, B.coinsM))
-		return true
+		return coinPack(p, B.coinsM)
 	end,
 	coinsL = function(p)
-		PS.addCoins(p, scaled(p, B.coinsL))
-		return true
+		return coinPack(p, B.coinsL)
 	end,
 	starter = function(p)
 		PS.addCoins(p, scaled(p, B.starter))
@@ -229,6 +238,19 @@ local function setPolicy(player: Player)
 	-- if the lookup fails, play it safe and treat random items as restricted
 	local restricted = not ok or (policy and policy.ArePaidRandomItemsRestricted == true)
 	player:SetAttribute("NoPaidRandom", restricted)
+end
+
+-- Social proof: everyone else sees "X got VIP Coop!" for passes, bundles and egg draws.
+local SHOUT = { pass = true, starter = true, eggRare = true, premiumEgg = true, premiumEgg10 = true }
+function Shop.celebrate(player: Player, it: any)
+	if it.kind == "pass" or SHOUT[it.key] then
+		for _, p in Players:GetPlayers() do
+			if p ~= player then
+				Net.toast(p, "tBoughtSocial", player.DisplayName, "store_" .. it.key)
+			end
+		end
+		PS.say(player, "★ " .. string.upper(Config.T("store_" .. it.key)) .. " ★", Color3.fromRGB(255, 220, 90))
+	end
 end
 
 function Shop.onJoin(player: Player)
@@ -322,6 +344,7 @@ local function processReceipt(info: any): Enum.ProductPurchaseDecision
 	end
 	granted[key] = true
 	Net.toast(player, "tBoughtItem", "store_" .. it.key)
+	Shop.celebrate(player, it)
 	log(player, it.key)
 	task.spawn(PS.save, player)
 	return Enum.ProductPurchaseDecision.PurchaseGranted
@@ -337,6 +360,7 @@ function Shop.start(playerService: any, more: any?)
 		if purchased and it and it.attr then
 			player:SetAttribute(it.attr, true)
 			Net.toast(player, "tBoughtItem", "store_" .. it.key)
+			Shop.celebrate(player, it)
 			log(player, it.key)
 		end
 	end)
