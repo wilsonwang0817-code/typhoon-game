@@ -555,4 +555,7 @@ return {
 	buyCoins = "Mais moedas (Robux)",
 	tNoPlot = "Todos os pombais estão ocupados. Seu pombal está salvo, levando você a outro servidor...",
 	tLoadFail = "Não foi possível carregar seu progresso (servidores do Roblox ocupados). Esta sessão não será salva, entre de novo mais tarde",
+	btnAttack = "Atacar",
+	hd_attack = "Bica o que estiver do seu lado; se não, atira um dardo de pena",
+	ht_stickBack = "Alavanca para trás (no ar)",
 }

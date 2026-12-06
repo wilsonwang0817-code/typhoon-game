@@ -73,13 +73,33 @@ local peckReady = 0
 local wasDiving = false
 
 local camPos = Vector3.new(0, 20, 40)
-local camOff = Vector3.new(0, 8, 18)
+local camYaw, camY, camDist = 0, 0, 24
 local look = Vector3.zero
 local gamepad = Vector2.zero
 local flapPressed, flapHeld, diveHeld = false, false, false
 local dropHeld, nextDrop = false, 0
 local edgeSayAt = 0
 local dashUntil = 0
+
+-- anything hostile within r studs (creatures, building staff, other players' pigeons)
+function Flight.enemyNear(r: number): boolean
+	local wild = workspace:FindFirstChild("Creatures")
+	if wild then
+		for _, m in wild:GetChildren() do
+			if m:IsA("Model") and (m:GetPivot().Position - st.pos).Magnitude < r + 2 then
+				return true
+			end
+		end
+	end
+	for _, p in Players:GetPlayers() do
+		local ch = p ~= player and p.Character
+		local pr = ch and ch.PrimaryPart
+		if pr and (pr.Position - st.pos).Magnitude < r then
+			return true
+		end
+	end
+	return false
+end
 
 function Flight.skinRarity(): number
 	local skin = player:GetAttribute("Skin")
@@ -472,7 +492,9 @@ local function step(dt: number)
 	end
 	local wantFlap = (flapPressed or (flapHeld and st.flapT <= 0)) and st.stun <= 0
 	flapPressed = false
-	st.dive = diveHeld and st.stun <= 0 and st.mode == "air"
+	-- phones: pulling the stick all the way back while flying is a dive
+	local touchDive = Flight.touchMove.Y < -0.75
+	st.dive = (diveHeld or touchDive) and st.stun <= 0 and st.mode == "air"
 
 	if st.mode == "ground" then
 		st.yaw += turn * F.TurnGround * dt * ctrl
@@ -569,44 +591,46 @@ local function step(dt: number)
 	drivePos.Position = st.pos
 	driveRot.CFrame = cf.Rotation
 
-	-- follow camera
+	-- follow camera, tuned against motion sickness:
+	--  * the camera turns slowly after the pigeon (quick taps left/right no longer swing the world)
+	--  * fixed distance and field of view (no zoom pumping with speed), no screen shake
+	--  * height is smoothed so flapping / gliding doesn't bob the view; the horizon stays level
 	camera.CameraType = Enum.CameraType.Scriptable
-	local f = fwd()
 	local air = st.mode == "air"
-	local dist = (air and (24 + st.speed * 0.12) or 17) * camZoom
-	-- manual orbit (right mouse drag / touch drag) springs back behind the pigeon after a moment
-	if os.clock() - orbitAt > 1.5 then
-		orbitYaw *= math.max(0, 1 - dt * 3)
-		orbitPitch *= math.max(0, 1 - dt * 3)
+	local yawDiff = (st.yaw - camYaw + math.pi) % (2 * math.pi) - math.pi
+	camYaw += yawDiff * math.min(1, dt * Config.Cam.turn)
+	local f = Vector3.new(-math.sin(camYaw), 0, -math.cos(camYaw))
+	camDist += ((if air then Config.Cam.airDist else Config.Cam.groundDist) * camZoom - camDist) * math.min(1, dt * 1.5)
+	camY += (st.pos.Y - camY) * math.min(1, dt * Config.Cam.lift)
+	camY = math.clamp(camY, st.pos.Y - 6, st.pos.Y + 6)
+	-- manual orbit (right mouse drag / touch drag) eases back behind the pigeon after a moment
+	if os.clock() - orbitAt > 2 then
+		orbitYaw *= math.max(0, 1 - dt * 1.2)
+		orbitPitch *= math.max(0, 1 - dt * 1.2)
 	end
 	local back = CFrame.Angles(0, orbitYaw, 0):VectorToWorldSpace(-f)
-	-- smooth the camera's OFFSET from the pigeon, not its world position: at high speed (dives, dash,
-	-- blink) a world-space lerp fell far behind and the pigeon vanished behind buildings / off screen
-	local wantOff = back * dist * math.cos(orbitPitch) + Vector3.new(0, (air and 7 or 6.5) + dist * math.sin(orbitPitch), 0)
-	camOff = camOff:Lerp(wantOff, math.min(1, dt * (air and 6 or 8)))
+	local anchor = Vector3.new(st.pos.X, camY + 1, st.pos.Z)
+	local wantOff = back * camDist * math.cos(orbitPitch) + Vector3.new(0, Config.Cam.height + camDist * math.sin(orbitPitch), 0)
 	if (camPos - st.pos).Magnitude > 120 then
-		camOff = wantOff -- teleports / respawns: snap
+		camYaw = st.yaw -- teleports / respawns: snap
+		camY = st.pos.Y
 	end
-	-- keep a clear line from the pigeon to the camera (never let a wall hide it)
-	local dir = camOff
-	local hit = workspace:Spherecast(st.pos + Vector3.new(0, 1, 0), 1, dir, castParams)
+	-- keep a clear line to the camera (never let a wall hide the pigeon)
+	local dir = wantOff
+	local hit = workspace:Spherecast(anchor, 1, dir, castParams)
 	if hit then
 		dir = dir.Unit * math.max(4, hit.Distance - 0.5) + Vector3.new(0, 2, 0)
 	end
-	camPos = st.pos + Vector3.new(0, 1, 0) + dir
-	look = look:Lerp(st.pos + f * 10 + Vector3.new(0, 2, 0), math.min(1, dt * 10))
-	if (look - st.pos).Magnitude > 30 then
-		look = st.pos + f * 10 + Vector3.new(0, 2, 0)
-	end
+	camPos = anchor + dir
+	look = anchor + f * 8 + Vector3.new(0, 1, 0)
 	local cf2 = CFrame.lookAt(camPos, look)
-	if shakeAmt > 0.01 then
+	if Config.Cam.shake and shakeAmt > 0.01 then
 		shakeAmt = math.max(0, shakeAmt - dt * 1.8)
 		local a = shakeAmt
-		cf2 *= CFrame.new((math.random() - 0.5) * a, (math.random() - 0.5) * a, 0) * CFrame.Angles(0, 0, (math.random() - 0.5) * a * 0.05)
+		cf2 *= CFrame.new((math.random() - 0.5) * a, (math.random() - 0.5) * a, 0)
 	end
 	camera.CFrame = cf2
-	local fov = air and (70 + math.max(0, st.speed - F.BaseSpeed) * 0.35) or 66
-	camera.FieldOfView += (fov - camera.FieldOfView) * math.min(1, dt * 3)
+	camera.FieldOfView = Config.Cam.fov
 	updateReticle()
 	if dropHeld and os.clock() >= nextDrop then
 		nextDrop = os.clock() + Config.DropRepeat
@@ -640,6 +664,7 @@ local function setup(ch: Model)
 		st.vy = 0
 		st.speed = 0
 		camPos = st.pos + Vector3.new(0, 8, 18)
+		camYaw, camY = st.yaw, st.pos.Y
 		look = st.pos
 	end
 	st.ready = true
@@ -713,6 +738,13 @@ function Flight.action(name: string, down: boolean)
 		cooRemote:FireServer()
 	elseif name == "skill" then
 		Flight.useSkill()
+	elseif name == "attack" then
+		-- phone "Attack": peck what's right next to you, otherwise throw a feather dart
+		if Flight.enemyNear(Config.PeckRange + 1) then
+			peck()
+		else
+			dart()
+		end
 	end
 end
 
@@ -823,6 +855,7 @@ function Flight.start()
 		st.vy = 0
 		st.speed = 0
 		camPos = pos + Vector3.new(0, 8, 18)
+		camY = pos.Y
 	end)
 	RunService:BindToRenderStep("PB_Flight", Enum.RenderPriority.Camera.Value + 1, step)
 end

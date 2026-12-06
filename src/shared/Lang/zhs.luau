@@ -554,4 +554,7 @@ return {
 	buyCoins = "用 Robux 买面包币",
 	tNoPlot = "这个服务器的鸽舍都满了。你的鸽舍数据安全保存着，正在把你移到其他服务器…",
 	tLoadFail = "读不到你的存档（Roblox 服务器忙碌），这次游玩不会存档，请稍后重新加入",
+	btnAttack = "攻击",
+	hd_attack = "身边有目标就啄，没有就射羽毛镖",
+	ht_stickBack = "摇杆往后拉（空中）",
 }

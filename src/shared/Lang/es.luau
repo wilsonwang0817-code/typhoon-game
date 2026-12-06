@@ -555,4 +555,7 @@ return {
 	buyCoins = "Más monedas (Robux)",
 	tNoPlot = "Todos los palomares están ocupados. Tu palomar está guardado, te llevamos a otro servidor...",
 	tLoadFail = "No se pudo cargar tu partida (servidores de Roblox ocupados). Esta sesión no se guardará, vuelve a entrar más tarde",
+	btnAttack = "Atacar",
+	hd_attack = "Picotea lo que tengas al lado; si no, lanza un dardo de pluma",
+	ht_stickBack = "Palanca atrás (en el aire)",
 }

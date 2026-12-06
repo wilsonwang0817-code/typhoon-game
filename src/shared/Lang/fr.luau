@@ -555,4 +555,7 @@ return {
 	buyCoins = "Plus de pièces (Robux)",
 	tNoPlot = "Tous les pigeonniers sont pris. Ton pigeonnier est sauvegardé, on t'envoie sur un autre serveur...",
 	tLoadFail = "Impossible de charger ta sauvegarde (serveurs Roblox occupés). Cette session ne sera pas sauvegardée, reviens plus tard",
+	btnAttack = "Attaque",
+	hd_attack = "Donne un coup de bec si une cible est tout près, sinon lance une fléchette",
+	ht_stickBack = "Joystick en arrière (en vol)",
 }

@@ -554,4 +554,7 @@ return {
 	buyCoins = "Mehr Münzen (Robux)",
 	tNoPlot = "Alle Taubenschläge sind belegt. Dein Schlag ist gespeichert, du wirst auf einen anderen Server gebracht...",
 	tLoadFail = "Speicherstand konnte nicht geladen werden (Roblox-Server ausgelastet). Diese Runde wird nicht gespeichert, bitte später neu beitreten",
+	btnAttack = "Angriff",
+	hd_attack = "Pickt, was direkt neben dir ist, sonst wirft er einen Federpfeil",
+	ht_stickBack = "Stick zurück (in der Luft)",
 }

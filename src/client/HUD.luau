@@ -1474,15 +1474,13 @@ function HUD.start(Flight, Interact, audio)
 		-- bigger buttons, the ones used while flying (flap, drop, dive) closest to the right thumb
 		-- name, label key, x, y, size, colour
 		local layout = {
-			{ "flap", "btnFlap", CW - 122, CH - 122, 118, TAXI },
-			{ "drop", "btnDrop", CW - 212, CH - 84, 80, Color3.fromRGB(255, 250, 235) },
-			{ "dive", "btnDive", CW - 108, CH - 200, 72, Color3.fromRGB(150, 205, 255) },
-			{ "peck", "btnPeck", CW - 214, CH - 176, 80, Color3.fromRGB(255, 170, 120) },
-			{ "dart", "btnDart", CW - 300, CH - 132, 72, Color3.fromRGB(200, 230, 255) },
-			{ "gust", "btnGust", CW - 300, CH - 214, 66, Color3.fromRGB(190, 240, 210) },
-			{ "grab", "btnInteract", CW - 200, CH - 270, 78, Color3.fromRGB(140, 230, 150) },
-			{ "coo", "btnCoo", CW - 60, CH - 262, 48, PAPER },
-			{ "skill", "btnSkill", CW - 296, CH - 58, 58, Color3.fromRGB(205, 160, 255) },
+			-- only 4 buttons + "Grab", which appears only when there is something to grab.
+			-- dive = pull the stick back; gust and coo are keyboard-only
+			{ "flap", "btnFlap", CW - 126, CH - 126, 120, TAXI },
+			{ "attack", "btnAttack", CW - 226, CH - 190, 92, Color3.fromRGB(255, 170, 120) },
+			{ "drop", "btnDrop", CW - 222, CH - 88, 82, Color3.fromRGB(255, 250, 235) },
+			{ "skill", "btnSkill", CW - 110, CH - 216, 76, Color3.fromRGB(205, 160, 255) },
+			{ "grab", "btnInteract", CW - 330, CH - 150, 92, Color3.fromRGB(140, 230, 150) },
 		}
 		for _, l in layout do
 			local b = new("TextButton", {
@@ -1534,10 +1532,9 @@ function HUD.start(Flight, Interact, audio)
 		-- the touch "Grab" button lights up and pulses only when there is something to use
 		if grabBtn then
 			local on = Interact.hasTarget()
-			grabBtn.BackgroundTransparency = if on then 0 else 0.65
-			grabBtn.TextTransparency = if on then 0 else 0.5
+			grabBtn.Visible = on
 			local pulse = if on then 1 + 0.06 * math.sin(os.clock() * 8) else 1
-			grabBtn.Size = UDim2.fromOffset(78 * pulse, 78 * pulse)
+			grabBtn.Size = UDim2.fromOffset(92 * pulse, 92 * pulse)
 		end
 		staFill.Size = UDim2.fromScale(math.clamp(s.sta / 100, 0, 1), 1)
 		acc += dt

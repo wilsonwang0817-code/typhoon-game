@@ -555,4 +555,7 @@ return {
 	buyCoins = "Beli koin (Robux)",
 	tNoPlot = "Semua kandang di server ini penuh. Kandangmu aman tersimpan, memindahkanmu ke server lain...",
 	tLoadFail = "Gagal memuat data (server Roblox sibuk). Sesi ini tidak akan disimpan, silakan masuk lagi nanti",
+	btnAttack = "Serang",
+	hd_attack = "Mematuk target di dekatmu, kalau tidak ada lempar panah bulu",
+	ht_stickBack = "Tarik stik ke belakang (di udara)",
 }

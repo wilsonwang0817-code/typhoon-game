@@ -349,7 +349,7 @@ function Config.EggInfo(key: string)
 	return Config.CreatureEggs[key] or Config.SpecialEggs[key]
 end
 
-Config.Version = "1.9.3"
+Config.Version = "1.9.4"
 -- Signature skill (V / phone "Skill" button) depends on the rarity of the pigeon you wear (Style menu).
 -- Rarer pigeons also fly a little faster (+SkillSpeedPer max speed per tier above Common).
 Config.SkillByTier = { "magnet", "magnet", "dash", "fan", "shield", "quake", "meteor", "meteor", "vortex", "vortex", "blink", "blink" }
@@ -364,6 +364,8 @@ Config.Skills = {
 	blink = { cd = 12, dist = 36 }, -- teleport forward
 }
 Config.SkillSpeedPer = 1.5
+-- comfort camera: turn = how fast it swings behind the pigeon (lower = calmer), lift = height follow
+Config.Cam = { turn = 2.2, lift = 3, fov = 70, airDist = 30, groundDist = 20, height = 9, shake = false }
 -- wall bumps: two bumps within BonkWindow seconds turn on BonkGuard seconds of bumper mode
 Config.BonkWindow = 3
 Config.BonkGuard = 3
@@ -384,8 +386,8 @@ Config.HelpKeys = {
 	{ "hk_v", "hd_skill" }, { "hk_q", "hd_coo" }, { "hk_mouse", "hd_cam" },
 }
 Config.HelpTouch = {
-	{ "ht_stick", "hd_steer" }, { "btnFlap", "hd_flapTouch" }, { "btnDive", "hd_dive" }, { "btnInteract", "hd_e" },
-	{ "btnPeck", "hd_peck" }, { "btnDart", "hd_dart" }, { "btnGust", "hd_gust" }, { "btnDrop", "hd_dropTouch" }, { "btnSkill", "hd_skill" },
+	{ "ht_stick", "hd_steer" }, { "ht_stickBack", "hd_dive" }, { "btnFlap", "hd_flapTouch" }, { "btnAttack", "hd_attack" },
+	{ "btnDrop", "hd_dropTouch" }, { "btnSkill", "hd_skill" }, { "btnInteract", "hd_e" },
 	{ "ht_drag", "hd_cam" },
 }
 
@@ -1026,6 +1028,9 @@ S.en = {
 	bombsEmpty = "Out of air drops, wait for a refill",
 	bombs = "Drops",
 	buyCoins = "Get more coins (Robux)",
+	btnAttack = "Attack",
+	hd_attack = "Pecks whatever is right next to you, otherwise throws a feather dart",
+	ht_stickBack = "Stick back (in the air)",
 	btnUpgrades = "Upgrades",
 	btnStore = "Store",
 	close = "Close",
@@ -1582,6 +1587,9 @@ S.zh = {
 	bombsEmpty = "空投用完了，等補充",
 	bombs = "空投",
 	buyCoins = "用 Robux 買金幣",
+	btnAttack = "攻擊",
+	hd_attack = "身邊有目標就啄，沒有就射羽毛鏢",
+	ht_stickBack = "搖桿往後拉（空中）",
 	btnUpgrades = "升級",
 	btnStore = "商店",
 	close = "關閉",
