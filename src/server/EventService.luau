@@ -177,6 +177,16 @@ function EventService.start(playerService: any, wildService: any, worldService: 
 	end)
 end
 
+-- A paid event (Bread Rain from the store): runs as soon as no other event is on.
+function EventService.queue(key: string)
+	task.spawn(function()
+		while workspace:GetAttribute("Event") ~= "" and workspace:GetAttribute("Event") ~= nil do
+			task.wait(2)
+		end
+		EventService.force(key)
+	end)
+end
+
 -- Studio testing: in the server command bar run  workspace:SetAttribute("ForceEvent", "typhoon")
 function EventService.force(key: string)
 	local run = RUN[key]

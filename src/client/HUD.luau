@@ -14,7 +14,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
-local HUD = {}
+local HUD = {} :: { [string]: any }
 
 local INK = Color3.fromRGB(20, 33, 43)
 local TAXI = Color3.fromRGB(255, 204, 26)
@@ -277,6 +277,7 @@ function HUD.start(Flight, Interact, audio)
 	local qPlay = text(quest, { TextSize = 13, LayoutOrder = 7, TextColor3 = Color3.fromRGB(60, 110, 170) })
 	local qLounge = text(quest, { Text = Config.T("lounge"), TextSize = 13, LayoutOrder = 8, TextColor3 = Color3.fromRGB(90, 90, 200), Visible = false }, UDim.new(0, 250))
 	local qSafe = text(quest, { TextSize = 13, LayoutOrder = 9, TextColor3 = GREEN, Visible = false })
+	local qBoost = text(quest, { TextSize = 13, LayoutOrder = 10, TextColor3 = Color3.fromRGB(60, 140, 210), Visible = false })
 
 	-- left: menu buttons
 	local menu = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.45, 0), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY }, gui)
@@ -340,6 +341,11 @@ function HUD.start(Flight, Interact, audio)
 			if Audio then
 				Audio.play("alarm", nil, 0.9)
 			end
+		end
+		if k == "tVaultFull" and HUD.offer then
+			HUD.offer("vaultPlus", "offerVault")
+		elseif k == "tKO" and HUD.offer then
+			HUD.offer("koShield", "offerKO")
 		end
 		if k == "tStolenFrom" or k == "tVaultHit" or k == "tVaultOpen" or k == "tEggStolen" then
 			if Audio then
@@ -437,38 +443,173 @@ function HUD.start(Flight, Interact, audio)
 		refresh()
 	end
 
-	local function openStore()
+	local function scroller(area: Frame, height: number): ScrollingFrame
+		local sf = new("ScrollingFrame", {
+			Size = UDim2.new(1, 0, 0, height),
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 6,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 22,
+		}, area)
+		return sf
+	end
+
+	-- Robux store: tabs, real prices from Roblox, owned passes, odds tags on random items.
+	local MarketplaceService = game:GetService("MarketplaceService")
+	local priceCache: { [string]: number } = {}
+	local function priceOf(it): number
+		if priceCache[it.key] then
+			return priceCache[it.key]
+		end
+		priceCache[it.key] = it.robux
+		if it.id ~= 0 then
+			task.spawn(function()
+				local ok, info = pcall(function()
+					return MarketplaceService:GetProductInfo(it.id, if it.kind == "pass" then Enum.InfoType.GamePass else Enum.InfoType.Product)
+				end)
+				if ok and info and typeof(info.PriceInRobux) == "number" then
+					priceCache[it.key] = info.PriceInRobux
+				end
+			end)
+		end
+		return priceCache[it.key]
+	end
+	local function buy(key: string)
+		local remote = Remotes:WaitForChild("Buy") :: RemoteEvent
+		remote:FireServer(key)
+	end
+	local storeTab = "featured"
+	local function openStore(tab: string?)
+		storeTab = tab or storeTab
 		local buttons: { [string]: TextButton } = {}
+		local items = {}
+		for _, it in Config.Store do
+			local show = if storeTab == "featured" then it.featured == true else it.tab == storeTab
+			if it.key == "starter" and player:GetAttribute("StarterBought") then
+				show = false
+			end
+			if show then
+				table.insert(items, it)
+			end
+		end
 		local function refresh()
-			for _, it in Config.Store do
+			local noRandom = player:GetAttribute("NoPaidRandom") ~= false
+			for _, it in items do
 				local b = buttons[it.key]
 				if b then
-					local ownedAttr = it.key == "vip" and "VIP" or (it.key == "bag" and "Bag" or nil)
-					if ownedAttr and player:GetAttribute(ownedAttr) then
+					if it.attr and player:GetAttribute(it.attr) then
 						b.Text = Config.T("owned")
 						b.BackgroundColor3 = Color3.fromRGB(220, 225, 230)
+					elseif it.random and noRandom then
+						b.Text = Config.T("restricted")
+						b.BackgroundColor3 = Color3.fromRGB(230, 232, 236)
 					elseif it.id == 0 then
 						b.Text = Config.T("soon")
 						b.BackgroundColor3 = Color3.fromRGB(230, 232, 236)
 					else
-						b.Text = "R$ " .. it.robux
+						b.Text = "R$ " .. priceOf(it)
 						b.BackgroundColor3 = Color3.fromRGB(140, 230, 150)
 					end
 				end
 			end
 		end
 		openModal(Config.T("storeTitle"), nil, function(area)
-			for i, it in Config.Store do
-				local _, b = row(area, i, Config.T("store_" .. it.key), Config.T("store_" .. it.key .. "_d"))
+			local tabs = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 0, ZIndex = 22 }, area)
+			hlist(tabs, 6)
+			for i, tk in { "featured", "passes", "boosts", "coins" } do
+				local tb = new("TextButton", {
+					Text = Config.T("tab_" .. tk),
+					Font = Enum.Font.GothamBold,
+					TextSize = 15,
+					TextColor3 = INK,
+					Size = UDim2.fromOffset(110, 36),
+					BackgroundColor3 = if tk == storeTab then TAXI else Color3.fromRGB(235, 238, 242),
+					LayoutOrder = i,
+					ZIndex = 23,
+				}, tabs)
+				corner(tb, 8)
+				tb.Activated:Connect(function()
+					openStore(tk)
+				end)
+			end
+			local sf = scroller(area, 340)
+			sf.LayoutOrder = 1
+			vlist(sf, 8)
+			for i, it in items do
+				local title = Config.T("store_" .. it.key)
+				if it.random then
+					title ..= "  [" .. Config.T("oddsTag") .. "]"
+				end
+				local r, b = row(sf, i, title, Config.T("store_" .. it.key .. "_d"))
+				if it.key == "starter" then
+					r.BackgroundColor3 = Color3.fromRGB(255, 240, 200)
+				end
 				buttons[it.key] = b
 				b.Activated:Connect(function()
-					local remote = Remotes:WaitForChild("Buy") :: RemoteEvent
-					remote:FireServer(it.key)
+					buy(it.key)
 				end)
 			end
 		end, refresh)
 		refresh()
 	end
+
+	-- contextual offers: a small card that can be dismissed (each kind at most every 10 minutes)
+	local offerCard = card(gui, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -120), Visible = false, BackgroundColor3 = Color3.fromRGB(255, 246, 214) })
+	padding(offerCard, 16, 10)
+	vlist(offerCard, 6, Enum.HorizontalAlignment.Center)
+	addScale(offerCard)
+	local offerTitle = text(offerCard, { Text = Config.T("offerTitle"), Font = Enum.Font.FredokaOne, TextSize = 20, LayoutOrder = 1 })
+	local offerBody = text(offerCard, { TextSize = 15, LayoutOrder = 2 }, UDim.new(0, 320))
+	local offerRow = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = 3 }, offerCard)
+	hlist(offerRow, 8)
+	local offerBuy = button(offerRow, "", Color3.fromRGB(140, 230, 150), 150)
+	offerBuy.LayoutOrder = 1
+	local offerNo = button(offerRow, Config.T("offerLater"), PAPER, 130)
+	offerNo.LayoutOrder = 2
+	local offerKey = ""
+	local offerAt: { [string]: number } = {}
+	local function offer(key: string, bodyKey: string)
+		local it = nil
+		for _, x in Config.Store do
+			if x.key == key then
+				it = x
+			end
+		end
+		if not it or it.id == 0 or (it.attr and player:GetAttribute(it.attr)) then
+			return
+		end
+		if os.clock() < (offerAt[key] or 0) or offerCard.Visible then
+			return
+		end
+		offerAt[key] = os.clock() + 600
+		offerKey = key
+		offerTitle.Text = Config.T("offerTitle") .. " · " .. Config.T("store_" .. key)
+		offerBody.Text = Config.T(bodyKey)
+		offerBuy.Text = "R$ " .. priceOf(it)
+		offerCard.Visible = true
+		task.delay(12, function()
+			if offerKey == key then
+				offerCard.Visible = false
+			end
+		end)
+	end
+	offerBuy.Activated:Connect(function()
+		offerCard.Visible = false
+		buy(offerKey)
+	end)
+	offerNo.Activated:Connect(function()
+		offerCard.Visible = false
+	end)
+	HUD.offer = offer
+	-- starter pack: once, some minutes into play
+	task.delay(Config.Boost.starterOfferAfter, function()
+		if not player:GetAttribute("StarterBought") and not player:GetAttribute("StarterSeen") then
+			offer("starter", "offerStarter")
+			buy("_starterSeen")
+		end
+	end)
 
 	local function openGuards()
 		local buttons: { [string]: TextButton } = {}
@@ -515,18 +656,6 @@ function HUD.start(Flight, Interact, audio)
 	end
 	bGuards.Activated:Connect(openGuards)
 
-	local function scroller(area: Frame, height: number): ScrollingFrame
-		local sf = new("ScrollingFrame", {
-			Size = UDim2.new(1, 0, 0, height),
-			CanvasSize = UDim2.new(),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			ScrollBarThickness = 6,
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ZIndex = 22,
-		}, area)
-		return sf
-	end
 
 	local function recOf(m: Instance): { b: string, m: string }
 		local b = m:GetAttribute("Breed")
@@ -872,7 +1001,9 @@ function HUD.start(Flight, Interact, audio)
 	end
 	Interact.onNest = openBreeding
 	bUp.Activated:Connect(openUpgrades)
-	bStore.Activated:Connect(openStore)
+	bStore.Activated:Connect(function()
+		openStore()
+	end)
 	bGift.Activated:Connect(function()
 		local remote = Remotes:WaitForChild("Gift") :: RemoteEvent
 		remote:FireServer()
@@ -1082,6 +1213,15 @@ function HUD.start(Flight, Interact, audio)
 		if safeLeft > 0 then
 			qSafe.Text = "🛡 " .. Config.T("safeOn", Config.Clock(safeLeft))
 		end
+		local boosts = {}
+		if num("ShieldUntil") > t then
+			table.insert(boosts, "🫧 " .. Config.T("shieldOn", Config.Clock(num("ShieldUntil") - t)))
+		end
+		if num("GrabBoostUntil") > t then
+			table.insert(boosts, "🦅 " .. Config.T("grabBoostOn", Config.Clock(num("GrabBoostUntil") - t)))
+		end
+		qBoost.Visible = #boosts > 0
+		qBoost.Text = table.concat(boosts, "   ")
 		local reb = num("Rebirths")
 		bReb.Text = if reb > 0 then Config.T("btnRebirth") .. " " .. reb else Config.T("btnRebirth")
 

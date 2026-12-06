@@ -51,7 +51,7 @@ function Layout.vaultPos(plot: number): Vector3
 end
 
 function Layout.vaultEggPos(plot: number, i: number): Vector3
-	return Layout.vaultPos(plot) + Vector3.new((i - 2) * 2.2, 4.4 + 1.1, 0)
+	return Layout.vaultPos(plot) + Vector3.new((i - 3) * 1.35, 4.4 + 0.9, 0)
 end
 
 function Layout.plotSpawn(plot: number): Vector3

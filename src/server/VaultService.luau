@@ -13,6 +13,7 @@ local VaultService = {}
 type VEgg = { k: string, best: boolean?, readyAt: number, part: BasePart? }
 type Vault = {
 	eggs: { VEgg },
+	shieldUntil: number?,
 	hp: number,
 	lastHit: number,
 	openUntil: number,
@@ -39,6 +40,17 @@ local function hatchSecs(k: string): number
 	return Config.EggHatch[tierOf(k)] or 120
 end
 
+local function ownerOf(plot: number): Player?
+	local cp = PS.coop(plot)
+	return cp and cp.owner
+end
+
+-- Vault size: +2 with the Bigger Egg Vault pass.
+local function slotsOf(plot: number): number
+	local owner = ownerOf(plot)
+	return V.slots + (if owner and owner:GetAttribute("VaultPlus") then Config.Boost.vaultPlus else 0)
+end
+
 local function maxHP(plot: number): number
 	local cp = PS.coop(plot)
 	local owner = cp and cp.owner
@@ -55,6 +67,7 @@ local function sync(plot: number)
 	m:SetAttribute("VaultMax", maxHP(plot))
 	m:SetAttribute("VaultOpen", v.openUntil)
 	m:SetAttribute("VaultCount", #v.eggs)
+	m:SetAttribute("VaultSlots", slotsOf(plot))
 	local next = math.huge
 	for _, e in v.eggs do
 		next = math.min(next, e.readyAt)
@@ -74,7 +87,7 @@ local function sync(plot: number)
 			p.Anchored = true
 			p.CanCollide = false
 			p.CanQuery = false
-			p.Size = Vector3.new(1.5, 1.9, 1.5)
+			p.Size = Vector3.new(1.2, 1.55, 1.2)
 			p.Color = Config.Rarities[tier].color:Lerp(Color3.new(1, 1, 1), 0.4)
 			p.Material = Enum.Material.SmoothPlastic
 			local mesh = Instance.new("SpecialMesh")
@@ -110,12 +123,45 @@ end
 -- Put an egg in the plot's vault. left = remaining incubation (for eggs coming back from a thief).
 function VaultService.store(plot: number, k: string, best: boolean?, left: number?): boolean
 	local v = vaults[plot]
-	if not v or #v.eggs >= V.slots then
+	if not v or #v.eggs >= slotsOf(plot) then
 		return false
 	end
-	table.insert(v.eggs, { k = k, best = best, readyAt = now() + (left or hatchSecs(k)) })
+	local owner = ownerOf(plot)
+	local speed = if owner and owner:GetAttribute("HatchSpeed") then Config.Boost.hatchSpeed else 1
+	table.insert(v.eggs, { k = k, best = best, readyAt = now() + (left or hatchSecs(k) / speed) })
 	sync(plot)
 	return true
+end
+
+-- Robux: Instant Hatch.
+function VaultService.finishAll(plot: number): boolean
+	local v = vaults[plot]
+	if v then
+		for _, e in v.eggs do
+			e.readyAt = math.min(e.readyAt, now())
+		end
+		sync(plot)
+	end
+	return true
+end
+
+-- Robux: Lock Repair (full HP, closed, unbreakable for a while).
+function VaultService.repair(plot: number, shieldSecs: number): boolean
+	local v = vaults[plot]
+	if v then
+		v.hp = maxHP(plot)
+		v.openUntil = 0
+		v.shieldUntil = now() + shieldSecs
+		if v.model then
+			v.model:SetAttribute("VaultShield", v.shieldUntil)
+		end
+		sync(plot)
+	end
+	return true
+end
+
+function VaultService.slots(plot: number): number
+	return slotsOf(plot)
 end
 
 function VaultService.hatchTime(k: string): number
@@ -137,7 +183,7 @@ function VaultService.damage(player: Player, pos: Vector3, radius: number, amoun
 				Net.toast(player, "tProtected")
 				return true
 			end
-			if v.openUntil > now() then
+			if v.openUntil > now() or (v.shieldUntil or 0) > now() then
 				return true
 			end
 			amount = math.floor(amount * PS.talentMult(player, "power") + 0.5)
@@ -241,7 +287,7 @@ function VaultService.load(plot: number, data: any)
 	v.hp = maxHP(plot)
 	if typeof(data) == "table" then
 		for _, e in data do
-			if typeof(e) == "table" and typeof(e.k) == "string" and Config.EggInfo(e.k) and #v.eggs < V.slots then
+			if typeof(e) == "table" and typeof(e.k) == "string" and Config.EggInfo(e.k) and #v.eggs < V.slots + Config.Boost.vaultPlus then
 				local left = if tonumber(e.at) then (tonumber(e.at) :: number) - os.time() else (tonumber(e.left) or 0)
 				table.insert(v.eggs, { k = e.k, best = e.best == true, readyAt = now() + math.max(0, left) })
 			end

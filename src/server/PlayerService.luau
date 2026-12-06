@@ -131,6 +131,18 @@ function PlayerService.unlockGuard(player: Player, key: string): string?
 	return if active then "renew" else "new"
 end
 
+-- Robux: Overtime Pay.
+function PlayerService.extendGuards(player: Player, secs: number)
+	local map = guardMap(player)
+	local t = os.time()
+	for k, exp in map do
+		if exp > t then
+			map[k] = exp + secs
+		end
+	end
+	setGuardMap(player, map)
+end
+
 local function expireGuards(player: Player)
 	local map = guardMap(player)
 	local t = os.time()
@@ -706,7 +718,11 @@ function PlayerService.hit(player: Player, kind: string, dir: Vector3?, attacker
 	local root = PlayerService.getRoot(player)
 	local coins = attrN(player, "Coins", 0)
 	local loss = 0
-	if coins > 0 then
+	local shielded = attrN(player, "ShieldUntil", 0) > now()
+	if shielded and root then
+		Net.say("SHIELD!", root.Position + Vector3.new(0, 4.5, 0), Color3.fromRGB(120, 220, 255))
+	end
+	if coins > 0 and not shielded then
 		local tough = Config.Talent("tough")
 		local soften = math.max(0.3, 1 - (if tough then tough.per else 0) * attrN(player, "Tal_tough", 0))
 		if kind == "boss" then
@@ -727,7 +743,7 @@ function PlayerService.hit(player: Player, kind: string, dir: Vector3?, attacker
 	if bountyKO and attacker then
 		claimBounty(player, attacker)
 	end
-	if (coins - loss <= 0 and kind ~= "boss") or bountyKO then
+	if (coins - loss <= 0 and kind ~= "boss" and not shielded) or bountyKO then
 		s.invUntil = os.clock() + 3
 		Net.toast(player, "tKO")
 		local plot = PlayerService.plotOf(player)
@@ -1008,6 +1024,12 @@ local function saveData(player: Player)
 		lastSeen = os.time(),
 		income = attrN(player, "Income", 0),
 		safeLeft = math.max(0, attrN(player, "SafeUntil", 0) - now()),
+		-- remembered so offline earnings know the caps before passes are re-checked on join
+		vip = player:GetAttribute("VIP") == true,
+		offlinePass = player:GetAttribute("OfflinePass") == true,
+		starter = player:GetAttribute("StarterBought") == true,
+		starterSeen = player:GetAttribute("StarterSeen") == true,
+		shieldLeft = math.max(0, attrN(player, "ShieldUntil", 0) - now()),
 	}
 	for _, t in Config.Talents do
 		data.tal[t.key] = attrN(player, "Tal_" .. t.key, 0)
@@ -1104,6 +1126,11 @@ local function onPlayerAdded(player: Player)
 	local isNew = data.coins == nil
 	local safe = if isNew then Config.NewPlayerSafe else math.max(0, tonumber(data.safeLeft) or 0)
 	player:SetAttribute("SafeUntil", now() + safe)
+	player:SetAttribute("StarterBought", data.starter == true)
+	player:SetAttribute("StarterSeen", data.starterSeen == true)
+	if (tonumber(data.shieldLeft) or 0) > 0 then
+		player:SetAttribute("ShieldUntil", now() + (tonumber(data.shieldLeft) or 0))
+	end
 	if deps.Quest then
 		deps.Quest.load(player, data.quest)
 		if data.quest == nil and not isNew then
@@ -1115,9 +1142,10 @@ local function onPlayerAdded(player: Player)
 	local inc = tonumber(data.income) or 0
 	if seen and inc > 0 then
 		local O = Config.Offline
-		local cap = (if player:GetAttribute("VIP") then O.vipCapHours else O.capHours) * 3600
-		local secs = math.clamp(os.time() - seen, 0, cap)
-		local earned = math.floor(inc * secs * O.rate)
+		local hasPass = data.offlinePass == true
+		local capH = if hasPass then Config.Boost.offlineCapHours elseif data.vip == true then O.vipCapHours else O.capHours
+		local secs = math.clamp(os.time() - seen, 0, capH * 3600)
+		local earned = math.floor(inc * secs * (if hasPass then Config.Boost.offlineRate else O.rate))
 		if earned > 0 then
 			player:SetAttribute("Coins", attrN(player, "Coins", 0) + earned)
 			task.delay(6, function()

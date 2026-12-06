@@ -22,7 +22,7 @@ end
 WorldService.start(PlayerService, RaidService, Creatures)
 WildService.start(PlayerService)
 RaidService.start(PlayerService, WildService)
-Shop.start(PlayerService)
+Shop.start(PlayerService, { Vault = VaultService, Boss = BossService, Events = EventService })
 Creatures.start(PlayerService)
 Nature.start(PlayerService, WorldService)
 Breeding.start(PlayerService)

@@ -592,6 +592,36 @@ function Visuals.start(Flight)
 					elseif not on and tag then
 						tag:Destroy()
 					end
+					-- Rainbow Trail pass
+					if p:GetAttribute("Trail") and not ch:FindFirstChild("PassTrail", true) then
+						for _, side in { "L", "R" } do
+							local prim = ch:FindFirstChild("Prim" .. side, true)
+							if prim and prim:IsA("BasePart") then
+								local a0 = Instance.new("Attachment")
+								a0.Position = Vector3.new(0, 0, -0.4)
+								a0.Parent = prim
+								local a1 = Instance.new("Attachment")
+								a1.Position = Vector3.new(0, 0, 0.4)
+								a1.Parent = prim
+								local tr = Instance.new("Trail")
+								tr.Name = "PassTrail"
+								tr.Attachment0 = a0
+								tr.Attachment1 = a1
+								tr.Lifetime = 0.6
+								tr.LightEmission = 0.8
+								tr.FaceCamera = true
+								tr.Color = ColorSequence.new({
+									ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)),
+									ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 220, 60)),
+									ColorSequenceKeypoint.new(0.5, Color3.fromRGB(80, 230, 120)),
+									ColorSequenceKeypoint.new(0.75, Color3.fromRGB(80, 160, 255)),
+									ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 100, 255)),
+								})
+								tr.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+								tr.Parent = prim
+							end
+						end
+					end
 					-- THIEF tag for anyone carrying stolen pigeons / eggs
 					local ttag = r:FindFirstChild("ThiefTag")
 					local thief = (tonumber(p:GetAttribute("StolenCount")) or 0) > 0

@@ -87,7 +87,8 @@ local function describe(t: Instance): (string, Color3)
 		local label = if t:GetAttribute("Kind") == "bird" then Config.T("pGrabBird") else Config.T("pGrab")
 		local g = player:GetAttribute("GrabUntil")
 		if typeof(g) == "number" and g > workspace:GetServerTimeNow() then
-			local pct = 1 - (g - workspace:GetServerTimeNow()) / Config.GrabTime
+			local dur = tonumber(player:GetAttribute("GrabDur")) or Config.GrabTime
+			local pct = 1 - (g - workspace:GetServerTimeNow()) / dur
 			local bars = math.clamp(math.floor(pct * 10 + 0.5), 0, 10)
 			return label .. " " .. string.rep("■", bars) .. string.rep("□", 10 - bars), Color3.fromRGB(255, 200, 90)
 		end
@@ -102,7 +103,7 @@ local function describe(t: Instance): (string, Color3)
 		local owner = t.Parent and t.Parent:GetAttribute("PlotIndex") == player:GetAttribute("Plot")
 		if owner then
 			local nextAt = n("VaultNext")
-			local txt = Config.T("pVault", count, Config.Vault.slots)
+			local txt = Config.T("pVault", count, n("VaultSlots"))
 			if count > 0 and nextAt > 0 then
 				txt ..= " · " .. Config.Clock(math.max(0, nextAt - workspace:GetServerTimeNow()))
 			end

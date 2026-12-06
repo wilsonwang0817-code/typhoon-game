@@ -18,7 +18,8 @@ local Creatures: any
 local World: any
 local rng = Random.new()
 local eggFolder: Folder
-local grabs: { [Player]: { egg: Model, startedAt: number } } = {}
+local queued = 0 -- paid boss summons waiting for the current fight to end
+local grabs: { [Player]: { egg: Model, startedAt: number, dur: number } } = {}
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -187,8 +188,10 @@ local function onGrab(player: Player, egg: any, starting: any)
 		Net.toast(player, "tCarryFull")
 		return
 	end
-	grabs[player] = { egg = egg, startedAt = os.clock() }
-	player:SetAttribute("GrabUntil", now() + Config.GrabTime)
+	local dur = Config.GrabTime * (if (tonumber(player:GetAttribute("GrabBoostUntil")) or 0) > now() then Config.Boost.grabMult else 1)
+	grabs[player] = { egg = egg, startedAt = os.clock(), dur = dur }
+	player:SetAttribute("GrabUntil", now() + dur)
+	player:SetAttribute("GrabDur", dur)
 end
 
 local function stepGrabs()
@@ -198,7 +201,7 @@ local function stepGrabs()
 		if not player.Parent or not root or egg.Parent ~= eggFolder or not egg.PrimaryPart or (root.Position - egg.PrimaryPart.Position).Magnitude > Config.InteractRange + 6 then
 			grabs[player] = nil
 			player:SetAttribute("GrabUntil", 0)
-		elseif os.clock() - g.startedAt >= Config.GrabTime then
+		elseif os.clock() - g.startedAt >= g.dur then
 			grabs[player] = nil
 			player:SetAttribute("GrabUntil", 0)
 			local boss = egg:GetAttribute("Boss")
@@ -330,12 +333,24 @@ local function fight(def: any)
 	end
 	workspace:SetAttribute("BossState", "")
 	workspace:SetAttribute("BossKey", "")
+	if queued > 0 then
+		queued -= 1
+		task.delay(5, BossService.forceRandom)
+	end
 end
 
-function BossService.forceRandom()
+function BossService.forceRandom(): boolean
 	if workspace:GetAttribute("BossState") == "" then
+		workspace:SetAttribute("BossState", "warning") -- claim the slot right away
 		task.spawn(fight, pickBoss())
+		return true
 	end
+	return false
+end
+
+-- A paid summon while a boss is up: it comes right after.
+function BossService.queue()
+	queued += 1
 end
 
 function BossService.start(playerService: any, creatureService: any, worldService: any)
