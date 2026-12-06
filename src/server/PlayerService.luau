@@ -154,10 +154,47 @@ local function refreshSign(plot: number)
 	end
 end
 
-local function placeBird(plot: number, slot: number, rec: Rec)
+------------------------------------------------------------------ index (dex)
+local function dexList(player: Player): { string }
+	local raw = player:GetAttribute("Dex")
+	if typeof(raw) ~= "string" or raw == "" then
+		return {}
+	end
+	return string.split(raw, ",")
+end
+
+local function discover(player: Player, rec: Rec, quiet: boolean?)
+	local key = rec.b .. "|" .. (rec.m or "")
+	local list = dexList(player)
+	if table.find(list, key) then
+		return
+	end
+	table.insert(list, key)
+	player:SetAttribute("Dex", table.concat(list, ","))
+	player:SetAttribute("DexCount", #list)
+	if quiet then
+		return
+	end
+	Net.toast(player, "tDexNew", rec)
+	for _, ms in Config.DexMilestones do
+		if #list == ms.n then
+			PlayerService.addCoins(player, ms.coins)
+			task.delay(3.4, function()
+				if player.Parent then
+					Net.toast(player, "tDexMilestone", Config.Short(ms.coins))
+				end
+			end)
+		end
+	end
+end
+
+local function placeBird(plot: number, slot: number, rec: Rec, quiet: boolean?)
 	local cp = coops[plot]
 	if not cp then
 		return
+	end
+	if cp.owner then
+		discover(cp.owner, rec, quiet)
 	end
 	cp.slots[slot] = rec
 	local m = PigeonModel.build({ breed = rec.b, mutation = rec.m })
@@ -201,6 +238,17 @@ local function freeSlot(plot: number): number?
 		end
 	end
 	return nil
+end
+
+-- Put a pigeon straight into a player's coop (hatching). False when the coop is full.
+function PlayerService.addToCoop(player: Player, rec: Rec): boolean
+	local plot = PlayerService.plotOf(player)
+	local slot = plot and freeSlot(plot)
+	if plot and slot then
+		placeBird(plot, slot, rec)
+		return true
+	end
+	return false
 end
 
 function PlayerService.giveToPlayer(userId: number, rec: Rec): boolean
@@ -437,7 +485,9 @@ local function onInteract(player: Player, target: any)
 	if (m.PrimaryPart.Position - root.Position).Magnitude > Config.InteractRange + 2 then
 		return
 	end
-	if m.Parent == birdFolder then
+	if deps.Breeding and deps.Breeding.isNest(player, m) then
+		deps.Breeding.hatch(player)
+	elseif m.Parent == birdFolder then
 		if m:GetAttribute("Owner") == player.UserId then
 			onSell(player, m)
 		else
@@ -565,6 +615,8 @@ local function saveData(player: Player)
 		streak = attrN(player, "Streak", 0),
 		guards = ownedGuards(player),
 		guard = player:GetAttribute("Guard") or "",
+		dex = dexList(player),
+		egg = if deps.Breeding then deps.Breeding.serialize(player) else nil,
 	}
 	for _, u in Config.Upgrades do
 		data.up[u.key] = attrN(player, "Up_" .. u.key, 0)
@@ -614,6 +666,16 @@ local function onPlayerAdded(player: Player)
 		end
 	end
 	player:SetAttribute("Guards", table.concat(guardList, ","))
+	local dex = {}
+	if typeof(data.dex) == "table" then
+		for _, k in data.dex do
+			if typeof(k) == "string" then
+				table.insert(dex, k)
+			end
+		end
+	end
+	player:SetAttribute("Dex", table.concat(dex, ","))
+	player:SetAttribute("DexCount", #dex)
 	player:SetAttribute("Guard", if typeof(data.guard) == "string" and table.find(guardList, data.guard) then data.guard else "")
 	-- daily login streak (UTC days)
 	local today = math.floor(os.time() / 86400)
@@ -670,11 +732,14 @@ local function onPlayerAdded(player: Player)
 					slot = freeSlot(plot) or 0
 				end
 				if slot > 0 then
-					placeBird(plot, slot, rec)
+					placeBird(plot, slot, rec, true)
 				end
 			end
 		end
 		refreshSign(plot)
+		if deps.Breeding then
+			deps.Breeding.load(player, data.egg)
+		end
 	else
 		Net.toast(player, "tNoPlot")
 	end
@@ -697,6 +762,9 @@ local function onPlayerRemoving(player: Player)
 		end
 	end
 	state[player] = nil
+	if deps.Breeding then
+		deps.Breeding.clear(player)
+	end
 	local plot = PlayerService.plotOf(player)
 	local cp = plot and coops[plot]
 	if plot and cp and cp.owner == player then
@@ -727,9 +795,11 @@ local function tickIncome()
 			for _, rec in cp.slots do
 				inc += Config.Income(rec)
 			end
+			inc *= 1 + Config.DexBonus * attrN(owner, "DexCount", 0)
 			if owner:GetAttribute("VIP") then
-				inc = math.floor(inc * Config.VIPMult)
+				inc *= Config.VIPMult
 			end
+			inc = math.floor(inc)
 			owner:SetAttribute("Income", inc)
 			local root = PlayerService.getRoot(owner)
 			if root and inZone(plot, root.Position) then

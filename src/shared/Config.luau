@@ -190,6 +190,43 @@ Config.Sounds = {
 	rain = { id = "", vol = 0.4, pitch = 1, loop = true },
 	music = { id = "", vol = 0.18, pitch = 1, loop = true },
 }
+-- Breeding: two coop pigeons lay an egg. The chick takes after a parent, may inherit a mutation,
+-- and sometimes is a rarer breed. Cost = (parents' income) x CostSecs. Time grows with rarity.
+Config.Breeding = {
+	CostSecs = 30,
+	BaseTime = 45,
+	TimeMul = 30,
+	TimePow = 1.6,
+	UpgradeChance = 0.10,
+	InheritChance = 0.30,
+	SameMutChance = 0.60,
+	MutationBoost = 2, -- normal mutation roll x2 for chicks
+}
+
+-- Index: every breed x mutation you own at least once. Each discovery = +1% coop income.
+Config.DexMutations = { "", "gold", "neon", "rainbow", "soaked" }
+Config.DexBonus = 0.01
+Config.DexMilestones = { { n = 10, coins = 1000 }, { n = 25, coins = 5000 }, { n = 40, coins = 20000 }, { n = 55, coins = 60000 } }
+
+function Config.BreedCost(a: { b: string, m: string? }, b: { b: string, m: string? }): number
+	return (Config.Income(a) + Config.Income(b)) * Config.Breeding.CostSecs
+end
+
+function Config.BreedTime(a: { b: string, m: string? }, b: { b: string, m: string? }): number
+	local ra = (Config.Breeds[a.b] or Config.Breeds.street).rarity
+	local rb = (Config.Breeds[b.b] or Config.Breeds.street).rarity
+	local r = math.max(ra, rb)
+	return math.floor(Config.Breeding.BaseTime + Config.Breeding.TimeMul * r ^ Config.Breeding.TimePow)
+end
+
+function Config.Clock(secs: number): string
+	secs = math.max(0, math.ceil(secs))
+	if secs >= 3600 then
+		return string.format("%d:%02d:%02d", secs // 3600, (secs % 3600) // 60, secs % 60)
+	end
+	return string.format("%d:%02d", secs // 60, secs % 60)
+end
+
 -- Getting hit costs coins (they scatter on the ground for anyone to grab).
 -- When your coins hit zero you're knocked out and respawn at your coop.
 Config.HitLossPct = 0.04
@@ -349,6 +386,24 @@ S.en = {
 	tSoaked = "Your %s got Soaked in the storm! (x2.5)",
 	combo = "COMBO x%d",
 	tKO = "You got knocked out! Back to your coop",
+	btnDex = "Index",
+	dexTitle = "Pigeon Index",
+	dexBody = "%d / %d discovered · coop income +%d%%. Discover new breeds and mutations by owning them.",
+	normal = "Normal",
+	unknown = "???",
+	pNest = "Breeding nest",
+	pHatch = "Hatch the egg!",
+	breedTitle = "Breeding nest",
+	breedBody = "Pick two pigeons from your coop. They lay an egg: the chick takes after a parent, may inherit a mutation, and has a 10% chance to be a rarer breed. Parents stay in your coop.",
+	breedStart = "Breed · %s coins · %s",
+	breedBusy = "Egg warming up · %s left",
+	breedReady = "The egg is ready! Press E at your nest",
+	breedNeed = "You need at least 2 pigeons in your coop",
+	tEgg = "An egg was laid! It hatches in %s",
+	tHatched = "It hatched: %s!",
+	tDexNew = "New in the Index: %s (+1%% income)",
+	tDexMilestone = "Index milestone! +%s coins",
+	tNoEgg = "Your nest is already busy",
 	pShake = "Shake the tree",
 	pPick = "Pick berries",
 	pFeeder = "Knock the bird feeder",
@@ -496,6 +551,24 @@ S.zh = {
 	tSoaked = "你的 %s 在暴風雨中濕透了！（x2.5）",
 	combo = "連擊 x%d",
 	tKO = "你被打昏了！回到鴿舍重生",
+	btnDex = "圖鑑",
+	dexTitle = "鴿子圖鑑",
+	dexBody = "已發現 %d / %d · 鴿舍收入 +%d%%。擁有過新的品種或變種就會登錄。",
+	normal = "一般",
+	unknown = "？？？",
+	pNest = "孵蛋巢",
+	pHatch = "孵蛋！",
+	breedTitle = "孵蛋巢",
+	breedBody = "從鴿舍選兩隻鴿子。牠們會生一顆蛋：小鴿會像爸爸或媽媽、可能繼承變種，還有 10% 機率是更稀有的品種。爸媽會留在鴿舍。",
+	breedStart = "配種 · %s 金幣 · %s",
+	breedBusy = "蛋孵化中 · 還要 %s",
+	breedReady = "蛋孵好了！到孵蛋巢按 E",
+	breedNeed = "鴿舍裡至少要有 2 隻鴿子",
+	tEgg = "生蛋了！%s 後孵化",
+	tHatched = "孵出來了：%s！",
+	tDexNew = "圖鑑新登錄：%s（收入 +1%%）",
+	tDexMilestone = "圖鑑里程碑！+%s 金幣",
+	tNoEgg = "孵蛋巢裡已經有蛋了",
 	pShake = "搖樹",
 	pPick = "摘莓果",
 	pFeeder = "撞鳥飼料架",

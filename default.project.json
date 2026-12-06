@@ -49,6 +49,9 @@
         },
         "SetGuard": {
           "$className": "RemoteEvent"
+        },
+        "Breed": {
+          "$className": "RemoteEvent"
         }
       }
     },

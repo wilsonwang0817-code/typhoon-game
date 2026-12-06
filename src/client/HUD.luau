@@ -229,6 +229,8 @@ function HUD.start(Flight, Interact, audio)
 	bGift.LayoutOrder = 5
 	local bGuards = button(menu, Config.T("btnGuards"), Color3.fromRGB(255, 196, 140), 150)
 	bGuards.LayoutOrder = 3
+	local bDex = button(menu, Config.T("btnDex"), Color3.fromRGB(200, 180, 255), 150)
+	bDex.LayoutOrder = 6
 
 	-- objective arrow (home when carrying, cage during a raid)
 	local arrow = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(80, 70), Visible = false }, gui)
@@ -431,6 +433,174 @@ function HUD.start(Flight, Interact, audio)
 		refresh()
 	end
 	bGuards.Activated:Connect(openGuards)
+
+	local function scroller(area: Frame, height: number): ScrollingFrame
+		local sf = new("ScrollingFrame", {
+			Size = UDim2.new(1, 0, 0, height),
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 6,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 22,
+		}, area)
+		return sf
+	end
+
+	local function recOf(m: Instance): { b: string, m: string }
+		local b = m:GetAttribute("Breed")
+		local mu = m:GetAttribute("Mutation")
+		return { b = if typeof(b) == "string" then b else "street", m = if typeof(mu) == "string" then mu else "" }
+	end
+
+	local function openDex()
+		local raw = player:GetAttribute("Dex")
+		local have = {}
+		if typeof(raw) == "string" and raw ~= "" then
+			for _, k in string.split(raw, ",") do
+				have[k] = true
+			end
+		end
+		local total = #Config.BreedOrder * #Config.DexMutations
+		local count = num("DexCount")
+		openModal(Config.T("dexTitle"), Config.T("dexBody", count, total, math.floor(count * Config.DexBonus * 100 + 0.5)), function(area)
+			local sf = scroller(area, 340)
+			new("UIGridLayout", { CellSize = UDim2.fromOffset(98, 62), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
+			local order = 0
+			for _, b in Config.BreedOrder do
+				local rar = Config.Rarities[Config.Breeds[b].rarity]
+				for _, mu in Config.DexMutations do
+					order += 1
+					local got = have[b .. "|" .. mu]
+					local cell = new("Frame", { BackgroundColor3 = if got then rar.color:Lerp(PAPER, 0.55) else Color3.fromRGB(230, 233, 237), LayoutOrder = order, ZIndex = 23 }, sf)
+					corner(cell, 8)
+					padding(cell, 4, 4)
+					vlist(cell, 0, Enum.HorizontalAlignment.Center)
+					text(cell, {
+						Text = if got then Config.Name({ b = b, m = mu }) else Config.T("unknown"),
+						TextSize = 12,
+						TextXAlignment = Enum.TextXAlignment.Center,
+						LayoutOrder = 1,
+						ZIndex = 24,
+					}, UDim.new(1, 0))
+					text(cell, {
+						Text = (if mu == "" then Config.T("normal") else Config.T("m_" .. mu)),
+						Font = Enum.Font.Gotham,
+						TextSize = 11,
+						TextColor3 = MUTE,
+						TextXAlignment = Enum.TextXAlignment.Center,
+						LayoutOrder = 2,
+						ZIndex = 24,
+					}, UDim.new(1, 0))
+				end
+			end
+		end, nil)
+	end
+	bDex.Activated:Connect(openDex)
+
+	local function openBreeding()
+		local chosen: { number } = {}
+		local slotButtons: { [number]: TextButton } = {}
+		local startBtn: TextButton? = nil
+		local statusText: TextLabel? = nil
+		local function myBirds(): { Instance }
+			local out = {}
+			local f = workspace:FindFirstChild("CoopBirds")
+			if f then
+				for _, m in f:GetChildren() do
+					if m:GetAttribute("Owner") == player.UserId then
+						table.insert(out, m)
+					end
+				end
+			end
+			table.sort(out, function(x, y)
+				return (x:GetAttribute("Slot") or 0) < (y:GetAttribute("Slot") or 0)
+			end)
+			return out
+		end
+		local function refresh()
+			local t = workspace:GetServerTimeNow()
+			local ready = num("EggReadyAt")
+			for slot, b in slotButtons do
+				b.BackgroundColor3 = if table.find(chosen, slot) then TAXI else Color3.fromRGB(244, 247, 250)
+			end
+			local st = statusText
+			local sb = startBtn
+			if not st or not sb then
+				return
+			end
+			if ready > 0 then
+				sb.Visible = false
+				st.Text = if t >= ready then Config.T("breedReady") else Config.T("breedBusy", Config.Clock(ready - t))
+			elseif #chosen == 2 then
+				local birds = {}
+				for _, m in myBirds() do
+					birds[m:GetAttribute("Slot")] = recOf(m)
+				end
+				local a, b = birds[chosen[1]], birds[chosen[2]]
+				if a and b then
+					local cost = Config.BreedCost(a, b)
+					sb.Visible = true
+					sb.Text = Config.T("breedStart", Config.Short(cost), Config.Clock(Config.BreedTime(a, b)))
+					sb.BackgroundColor3 = if num("Coins") >= cost then TAXI else Color3.fromRGB(255, 190, 180)
+					st.Text = ""
+				end
+			else
+				sb.Visible = false
+				st.Text = if #myBirds() < 2 then Config.T("breedNeed") else ""
+			end
+		end
+		openModal(Config.T("breedTitle"), Config.T("breedBody"), function(area)
+			statusText = text(area, { TextSize = 16, TextColor3 = Color3.fromRGB(150, 60, 110), LayoutOrder = 1, ZIndex = 23 }, UDim.new(1, 0))
+			local sf = scroller(area, 230)
+			sf.LayoutOrder = 2
+			new("UIGridLayout", { CellSize = UDim2.fromOffset(160, 54), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
+			for _, m in myBirds() do
+				local slot = m:GetAttribute("Slot") :: number
+				local rec = recOf(m)
+				local rar = Config.Rarities[(Config.Breeds[rec.b] or Config.Breeds.street).rarity]
+				local b = new("TextButton", {
+					Text = Config.Name(rec) .. "\n" .. Config.T("r_" .. rar.key),
+					TextWrapped = true,
+					Font = Enum.Font.GothamBold,
+					TextSize = 13,
+					TextColor3 = INK,
+					BackgroundColor3 = Color3.fromRGB(244, 247, 250),
+					LayoutOrder = slot,
+					ZIndex = 23,
+				}, sf)
+				corner(b, 10)
+				new("UIStroke", { Color = rar.color, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+				slotButtons[slot] = b
+				b.Activated:Connect(function()
+					local i = table.find(chosen, slot)
+					if i then
+						table.remove(chosen, i)
+					elseif #chosen < 2 then
+						table.insert(chosen, slot)
+					else
+						chosen[1] = chosen[2]
+						chosen[2] = slot
+					end
+					refresh()
+				end)
+			end
+			local sb = button(area, "", TAXI, 260)
+			sb.LayoutOrder = 3
+			sb.ZIndex = 23
+			sb.Visible = false
+			sb.Activated:Connect(function()
+				if #chosen == 2 then
+					local remote = Remotes:WaitForChild("Breed") :: RemoteEvent
+					remote:FireServer(chosen[1], chosen[2])
+					table.clear(chosen)
+				end
+			end)
+			startBtn = sb
+		end, refresh)
+		refresh()
+	end
+	Interact.onNest = openBreeding
 	bUp.Activated:Connect(openUpgrades)
 	bStore.Activated:Connect(openStore)
 	bGift.Activated:Connect(function()

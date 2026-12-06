@@ -315,6 +315,17 @@ function Visuals.start(Flight)
 				end
 			end
 		end
+		-- ready eggs wobble
+		for _, e in CollectionService:GetTagged("Egg") do
+			if e:IsA("BasePart") and e:GetAttribute("Ready") then
+				local base = e:GetAttribute("BaseCF")
+				if typeof(base) ~= "CFrame" then
+					e:SetAttribute("BaseCF", e.CFrame)
+					base = e.CFrame
+				end
+				e.CFrame = (base :: CFrame) * CFrame.Angles(0, 0, math.sin(os.clock() * 14) * 0.18 * math.max(0, math.sin(os.clock() * 2)))
+			end
+		end
 		local food = workspace:FindFirstChild("Food")
 		if food then
 			local t = 0.45 + 0.25 * math.sin(os.clock() * 4)

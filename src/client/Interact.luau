@@ -11,6 +11,16 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local Interact = {}
 local target: Instance? = nil
+Interact.onNest = nil :: (() -> ())?
+
+local function myNest(): Model?
+	local plot = player:GetAttribute("Plot")
+	local city = workspace:FindFirstChild("City")
+	local coops = city and city:FindFirstChild("Coops")
+	local pm = coops and coops:FindFirstChild("Plot" .. tostring(plot))
+	local nest = pm and pm:FindFirstChild("Nest")
+	return if nest and nest:IsA("Model") then nest else nil
+end
 
 local INK = Color3.fromRGB(20, 33, 43)
 
@@ -76,6 +86,12 @@ local function describe(t: Instance): (string, Color3)
 	if t.Name == "TrashCan" then
 		return Config.T("pTrash"), Color3.fromRGB(150, 220, 160)
 	end
+	if t.Name == "Nest" then
+		if t:GetAttribute("Ready") == true then
+			return Config.T("pHatch"), Color3.fromRGB(255, 230, 120)
+		end
+		return Config.T("pNest"), Color3.fromRGB(255, 220, 235)
+	end
 	if t.Name == "FoodSource" then
 		local kind = t:GetAttribute("Source")
 		local key = if kind == "tree" then "pShake" elseif kind == "bush" then "pPick" else "pFeeder"
@@ -109,6 +125,10 @@ local function describe(t: Instance): (string, Color3)
 end
 
 local function candidates(out: { Instance })
+	local nest = myNest()
+	if nest then
+		table.insert(out, nest)
+	end
 	for _, n in { "Wild", "CoopBirds" } do
 		local f = workspace:FindFirstChild(n)
 		if f then
@@ -186,6 +206,12 @@ function Interact.update(myPos: Vector3?)
 end
 
 function Interact.fire()
+	if target and target.Name == "Nest" and target:GetAttribute("Ready") ~= true then
+		if Interact.onNest then
+			Interact.onNest()
+		end
+		return
+	end
 	if target then
 		local remote = Remotes:WaitForChild("Interact") :: RemoteEvent
 		remote:FireServer(target)

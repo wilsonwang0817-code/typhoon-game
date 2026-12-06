@@ -243,6 +243,19 @@ local function coopTower(parent: Instance, plot: number)
 	sign.Name = "Sign"
 	signGui(sign, Enum.NormalId.Back, "FREE COOP", Color3.fromRGB(20, 33, 43), Color3.fromRGB(255, 204, 26))
 	signGui(sign, Enum.NormalId.Front, "FREE COOP", Color3.fromRGB(20, 33, 43), Color3.fromRGB(255, 204, 26))
+	-- breeding nest
+	local nest = Instance.new("Model")
+	nest.Name = "Nest"
+	local np = Vector3.new(c.X + 16, top + 0.4, c.Z + 9)
+	local straw = P(nest, Vector3.new(1.2, 4.6, 4.6), CFrame.new(np + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(196, 156, 84), M.Sand, Enum.PartType.Cylinder)
+	straw.Name = "Straw"
+	nest.PrimaryPart = straw
+	for i = 0, 9 do
+		local a = i / 10 * math.pi * 2
+		local stick = P(nest, Vector3.new(2.2, 0.35, 0.35), CFrame.new(np + Vector3.new(math.cos(a) * 2.1, 1.25, math.sin(a) * 2.1)) * CFrame.Angles(0, -a + math.pi / 2, 0.2), Color3.fromRGB(150, 110, 60), M.Wood)
+		stick.CanQuery = false
+	end
+	nest.Parent = model
 	-- lock dome (shown while locked)
 	local dome = P(model, Vector3.new(52, 52, 52), CFrame.new(c.X, top, c.Z), Color3.fromRGB(120, 200, 255), M.ForceField, Enum.PartType.Ball)
 	dome.Name = "LockDome"
