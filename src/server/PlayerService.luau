@@ -1059,22 +1059,38 @@ local function canWear(player: Player, skin: string, hat: string): boolean
 	return true
 end
 
+-- what was loaded for each player: used to keep their coop birds / vault / egg safe in the save
+-- when they could not get a coop (server full), and to never overwrite a save we failed to read
+local loaded: { [Player]: any } = {}
+local noSave: { [Player]: boolean } = {}
+
 local function loadData(player: Player): any
 	if not store then
 		return {}
 	end
-	local ok, res = pcall(function()
-		return (store :: DataStore):GetAsync("u" .. player.UserId)
-	end)
-	if not ok then
-		warn("[PigeonEmpire] load failed:", res)
-		return {}
+	for attempt = 1, 3 do
+		local ok, res = pcall(function()
+			return (store :: DataStore):GetAsync("u" .. player.UserId)
+		end)
+		if ok then
+			loaded[player] = res or {}
+			return res or {}
+		end
+		warn("[PigeonEmpire] load failed (try " .. attempt .. "):", res)
+		task.wait(attempt * 2)
 	end
-	return res or {}
+	-- couldn't read the save: play this session without saving so the real save is never wiped
+	noSave[player] = true
+	task.delay(5, function()
+		if player.Parent then
+			Net.toast(player, "tLoadFail")
+		end
+	end)
+	return {}
 end
 
 local function saveData(player: Player)
-	if not store then
+	if not store or noSave[player] then
 		return
 	end
 	local data = {
@@ -1130,6 +1146,17 @@ local function saveData(player: Player)
 		for slot, rec in cp.slots do
 			table.insert(data.birds, { s = slot, b = rec.b, m = rec.m })
 		end
+	else
+		-- no coop this session (server was full): keep the coop, vault, egg and income from the save
+		local old = loaded[player] or {}
+		if typeof(old.birds) == "table" then
+			for _, b in old.birds do
+				table.insert(data.birds, b)
+			end
+		end
+		data.vault = old.vault
+		data.egg = old.egg
+		data.income = old.income
 	end
 	-- recruited birds still in the player's feet count as owned (stolen ones don't)
 	local s = state[player]
@@ -1369,7 +1396,16 @@ local function onPlayerAdded(player: Player)
 			deps.Vault.load(plot, data.vault)
 		end
 	else
+		-- every coop is taken (more players than coops): their saved coop is kept untouched, and we
+		-- try to move them to another server where a coop is free
 		Net.toast(player, "tNoPlot")
+		task.delay(4, function()
+			if player.Parent and not PlayerService.plotOf(player) then
+				pcall(function()
+					game:GetService("TeleportService"):TeleportAsync(game.PlaceId, { player })
+				end)
+			end
+		end)
 	end
 	spawnPigeon(player)
 end
@@ -1400,6 +1436,8 @@ local function onPlayerRemoving(player: Player)
 		end
 	end
 	state[player] = nil
+	loaded[player] = nil
+	noSave[player] = nil
 	if bountyHolder == player then
 		bountyHolder = nil
 	end

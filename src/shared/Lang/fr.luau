@@ -433,7 +433,6 @@ return {
 	tMutated = "La machine a créé : %s",
 	tNapEgg = "Tu as fait la sieste dans le salon AFK et trouvé un œuf !",
 	tNoEgg = "Ton nid est déjà occupé",
-	tNoPlot = "Tous les pigeonniers de ce serveur sont pris",
 	tOffline = "Pendant ton absence (%s) tes pigeons ont gagné +%s",
 	tPartyEgg = "Œuf de Fête ajouté à ton coffre !",
 	tPartyOff = "La Fête des Pigeons est finie. À samedi prochain !",
@@ -554,4 +553,6 @@ return {
 	bombsEmpty = "Plus de largages, attends la recharge",
 	bombs = "Largages",
 	buyCoins = "Plus de pièces (Robux)",
+	tNoPlot = "Les 8 pigeonniers sont pris. Ton pigeonnier est sauvegardé, on t'envoie sur un autre serveur...",
+	tLoadFail = "Impossible de charger ta sauvegarde (serveurs Roblox occupés). Cette session ne sera pas sauvegardée, reviens plus tard",
 }

@@ -432,7 +432,6 @@ return {
 	tMutated = "机器变出了：%s",
 	tNapEgg = "你在挂机区睡了一觉，捡到一颗蛋！",
 	tNoEgg = "孵蛋巢里已经有蛋了",
-	tNoPlot = "这个伺服器的鸽舍都被占满了",
 	tOffline = "你离开的这段时间（%s），鸽子帮你赚了 +%s",
 	tPartyEgg = "派对蛋放进你的蛋柜了！",
 	tPartyOff = "鸽子派对结束了，下周六见！",
@@ -553,4 +552,6 @@ return {
 	bombsEmpty = "空投用完了，等补充",
 	bombs = "空投",
 	buyCoins = "用 Robux 买面包币",
+	tNoPlot = "这个服务器的 8 座鸽舍都满了。你的鸽舍数据安全保存着，正在把你移到其他服务器…",
+	tLoadFail = "读不到你的存档（Roblox 服务器忙碌），这次游玩不会存档，请稍后重新加入",
 }

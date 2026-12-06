@@ -433,7 +433,6 @@ return {
 	tMutated = "Mesin menghasilkan: %s",
 	tNapEgg = "Kamu tidur siang di lounge AFK dan menemukan telur!",
 	tNoEgg = "Sarangmu sedang dipakai",
-	tNoPlot = "Semua kandang di server ini sudah terpakai",
 	tOffline = "Selama kamu pergi (%s) merpatimu menghasilkan +%s",
 	tPartyEgg = "Telur Pesta ditambahkan ke brankasmu!",
 	tPartyOff = "Pesta Merpati sudah berakhir. Sampai Sabtu depan!",
@@ -554,4 +553,6 @@ return {
 	bombsEmpty = "Amunisi habis, tunggu isi ulang",
 	bombs = "Bom",
 	buyCoins = "Beli koin (Robux)",
+	tNoPlot = "8 kandang di server ini penuh. Kandangmu aman tersimpan, memindahkanmu ke server lain...",
+	tLoadFail = "Gagal memuat data (server Roblox sibuk). Sesi ini tidak akan disimpan, silakan masuk lagi nanti",
 }

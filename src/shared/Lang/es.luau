@@ -433,7 +433,6 @@ return {
 	tMutated = "La máquina creó: %s",
 	tNapEgg = "¡Tomaste una siesta en la zona AFK y encontraste un huevo!",
 	tNoEgg = "Tu nido ya está ocupado",
-	tNoPlot = "Todos los palomares de este servidor están ocupados",
 	tOffline = "Mientras no estabas (%s) tus palomas ganaron +%s",
 	tPartyEgg = "¡Huevo de Fiesta añadido a tu nidal!",
 	tPartyOff = "La Fiesta Paloma terminó. ¡Nos vemos el próximo sábado!",
@@ -554,4 +553,6 @@ return {
 	bombsEmpty = "Sin bombardeos, espera a que se recarguen",
 	bombs = "Bombas",
 	buyCoins = "Más monedas (Robux)",
+	tNoPlot = "Los 8 palomares están ocupados. Tu palomar está guardado, te llevamos a otro servidor...",
+	tLoadFail = "No se pudo cargar tu partida (servidores de Roblox ocupados). Esta sesión no se guardará, vuelve a entrar más tarde",
 }

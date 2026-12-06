@@ -433,7 +433,6 @@ return {
 	tMutated = "A máquina criou: %s",
 	tNapEgg = "Você cochilou na área AFK e achou um ovo!",
 	tNoEgg = "Seu ninho já está ocupado",
-	tNoPlot = "Todos os pombais deste servidor estão ocupados",
 	tOffline = "Enquanto você estava fora (%s) seus pombos ganharam +%s",
 	tPartyEgg = "Ovo de Festa adicionado ao seu ninhal!",
 	tPartyOff = "A Festa dos Pombos acabou. Até o próximo sábado!",
@@ -554,4 +553,6 @@ return {
 	bombsEmpty = "Sem bombardeios, espere recarregar",
 	bombs = "Bombas",
 	buyCoins = "Mais moedas (Robux)",
+	tNoPlot = "Os 8 pombais estão ocupados. Seu pombal está salvo, levando você a outro servidor...",
+	tLoadFail = "Não foi possível carregar seu progresso (servidores do Roblox ocupados). Esta sessão não será salva, entre de novo mais tarde",
 }

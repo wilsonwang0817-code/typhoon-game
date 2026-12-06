@@ -432,7 +432,6 @@ return {
 	tMutated = "Die Maschine erschuf: %s",
 	tNapEgg = "Du hast in der AFK-Lounge geschlafen und ein Ei gefunden!",
 	tNoEgg = "Dein Nest ist schon belegt",
-	tNoPlot = "Alle Schläge auf diesem Server sind vergeben",
 	tOffline = "Während du weg warst (%s), haben deine Tauben +%s verdient",
 	tPartyEgg = "Party-Ei in deinen Tresor gelegt!",
 	tPartyOff = "Die Taubenparty ist vorbei. Bis nächsten Samstag!",
@@ -553,4 +552,6 @@ return {
 	bombsEmpty = "Keine Abwürfe mehr, warte aufs Nachladen",
 	bombs = "Abwürfe",
 	buyCoins = "Mehr Münzen (Robux)",
+	tNoPlot = "Alle 8 Taubenschläge sind belegt. Dein Schlag ist gespeichert, du wirst auf einen anderen Server gebracht...",
+	tLoadFail = "Speicherstand konnte nicht geladen werden (Roblox-Server ausgelastet). Diese Runde wird nicht gespeichert, bitte später neu beitreten",
 }
