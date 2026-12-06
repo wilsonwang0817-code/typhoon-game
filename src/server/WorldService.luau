@@ -102,6 +102,28 @@ local function spawnFood(kind: string, pos: Vector3): Model
 			local pep = P(m, Vector3.new(0.12, 0.45, 0.45), CFrame.new(pos + Vector3.new(rng:NextNumber(-0.6, 0.6), 0.3, rng:NextNumber(-0.6, 0.6))) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(190, 50, 40), M.SmoothPlastic, Enum.PartType.Cylinder)
 			pep.CanQuery = false
 		end
+	elseif kind == "donut" then
+		core = P(m, Vector3.new(0.6, 1.8, 1.8), CFrame.new(pos + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(220, 170, 110), M.SmoothPlastic, Enum.PartType.Cylinder)
+		core.CanQuery = false
+		local icing = P(m, Vector3.new(0.2, 1.7, 1.7), CFrame.new(pos + Vector3.new(0, 0.62, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(255, 130, 190), M.SmoothPlastic, Enum.PartType.Cylinder)
+		icing.CanQuery = false
+		local hole = P(m, Vector3.new(0.7, 0.6, 0.6), CFrame.new(pos + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(90, 60, 40), M.SmoothPlastic, Enum.PartType.Cylinder)
+		hole.CanQuery = false
+	elseif kind == "popcorn" then
+		core = P(m, Vector3.new(1.1, 1.4, 1.1), CFrame.new(pos + Vector3.new(0, 0.7, 0)), Color3.fromRGB(220, 40, 40), M.SmoothPlastic)
+		core.CanQuery = false
+		for _ = 1, 6 do
+			local k2 = P(m, Vector3.new(0.45, 0.45, 0.45), CFrame.new(pos + Vector3.new(rng:NextNumber(-0.4, 0.4), 1.5, rng:NextNumber(-0.4, 0.4))), Color3.fromRGB(255, 240, 180), M.SmoothPlastic, Enum.PartType.Ball)
+			k2.CanQuery = false
+		end
+	elseif kind == "burger" then
+		core = P(m, Vector3.new(0.5, 1.8, 1.8), CFrame.new(pos + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(220, 160, 80), M.SmoothPlastic, Enum.PartType.Cylinder)
+		core.CanQuery = false
+		local patty = P(m, Vector3.new(0.35, 1.9, 1.9), CFrame.new(pos + Vector3.new(0, 0.7, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(100, 60, 40), M.SmoothPlastic, Enum.PartType.Cylinder)
+		patty.CanQuery = false
+		local top = P(m, Vector3.new(1.6, 1.6, 1.6), CFrame.new(pos + Vector3.new(0, 1.05, 0)), Color3.fromRGB(230, 170, 90), M.SmoothPlastic, Enum.PartType.Ball)
+		top.Size = Vector3.new(1.8, 0.8, 1.8)
+		top.CanQuery = false
 	else
 		core = P(m, Vector3.new(2, 0.6, 0.7), CFrame.new(pos + Vector3.new(0, 0.35, 0)), Color3.fromRGB(232, 179, 106), M.SmoothPlastic)
 		core.CanQuery = false
@@ -418,7 +440,7 @@ local function onPoop(player: Player, vel: any)
 	if not root or (dropCd[player] or 0) > os.clock() then
 		return
 	end
-	dropCd[player] = os.clock() + 0.5
+	dropCd[player] = os.clock() + Config.DropRepeat * 0.8
 	if vel.Magnitude > 90 then
 		vel = vel.Unit * 90
 	end
@@ -469,12 +491,19 @@ local function stepDrops(dt: number)
 			if to.Magnitude > 0.2 then
 				local hs = math.max(16, Vector3.new(d.vel.X, 0, d.vel.Z).Magnitude)
 				local want = to.Unit * hs
-				local k = math.min(1, dt * 5)
+				local k = math.min(1, dt * 12)
 				d.vel = Vector3.new(d.vel.X + (want.X - d.vel.X) * k, d.vel.Y, d.vel.Z + (want.Z - d.vel.Z) * k)
 			end
 		end
 		local move = d.vel * dt
 		local done = false
+		-- splat a pedestrian if the drop passes close to their head (no pixel-perfect aiming needed)
+		for _, n in npcs do
+			if not done and n.fall <= 0 and (n.root.Position + Vector3.new(0, 7.5, 0) - from).Magnitude < Config.DropHitRadius then
+				splatNPC(n, d.owner)
+				done = true
+			end
+		end
 		if Creatures and Creatures.dropHit(d.owner, from) then
 			done = true
 		end
@@ -815,8 +844,8 @@ function WorldService.knockNPCs(pos: Vector3, radius: number)
 end
 
 -- Used by events (bread rain, wedding rice).
-function WorldService.dropFood(kind: string, pos: Vector3)
-	spawnFood(kind, pos)
+function WorldService.dropFood(kind: string, pos: Vector3): Model
+	return spawnFood(kind, pos)
 end
 
 function WorldService.randomFoodSpot(): Vector3

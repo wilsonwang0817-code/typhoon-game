@@ -382,6 +382,26 @@ function PlayerService.addToCoop(player: Player, rec: Rec): boolean
 	return false
 end
 
+-- A pigeon from the store: coop first, then a ready slot in the egg vault, then your feet.
+function PlayerService.giveBird(player: Player, rec: Rec)
+	if PlayerService.addToCoop(player, rec) then
+		return
+	end
+	local plot = PlayerService.plotOf(player)
+	if plot and deps.Vault and deps.Vault.storeFixed(plot, rec) then
+		Net.toast(player, "tBirdInVault")
+		return
+	end
+	if PlayerService.canCarry(player) then
+		PlayerService.pickUp(player, rec, nil)
+		return
+	end
+	local b = Config.Breeds[rec.b]
+	local v = Config.Rarities[b and b.rarity or 1].price
+	PlayerService.addCoins(player, v)
+	Net.toast(player, "tEggCoins", Config.Short(v))
+end
+
 function PlayerService.giveToPlayer(userId: number, rec: Rec): boolean
 	for plot, cp in coops do
 		if cp.owner and cp.owner.UserId == userId then
@@ -524,6 +544,36 @@ function PlayerService.pickUpEgg(player: Player, bossKey: string, best: boolean?
 end
 
 -- Drop everything the player carries: stolen birds go home if possible, others become wild again.
+-- The first pigeon (not egg, not stolen) in your feet, for the Mutation Lab.
+function PlayerService.firstCarried(player: Player): Rec?
+	local s = state[player]
+	if s then
+		for _, c in s.carry do
+			if not c.egg and not c.origin then
+				return c.rec
+			end
+		end
+	end
+	return nil
+end
+
+function PlayerService.setCarriedMutation(player: Player, mut: string)
+	local s = state[player]
+	if not s then
+		return
+	end
+	for i, c in s.carry do
+		if not c.egg and not c.origin then
+			local rec = { b = c.rec.b, m = mut }
+			c.model:Destroy()
+			table.remove(s.carry, i)
+			updateCarryAttr(player)
+			PlayerService.pickUp(player, rec, nil)
+			return
+		end
+	end
+end
+
 -- byPlayer: knocked loose by another player, so recruited pigeons drop as grabbable loot.
 function PlayerService.dropCarried(player: Player, byPlayer: boolean?)
 	local s = state[player]
@@ -573,10 +623,25 @@ function PlayerService.dropCarried(player: Player, byPlayer: boolean?)
 	Net.toast(player, "tDropped")
 end
 
--- Progress for tutorial / daily quests.
+local FIRSTS = { recruit = true, deposit = true, hatch = true, steal = true, stealEgg = true, grab = true, defeat = true, rebirth = true, rescue = true, breed = true, upgrade = true }
+
+-- Progress for tutorial / daily quests (+ first-time analytics milestones).
 function PlayerService.track(player: Player, stat: string, n: number)
 	if deps.Quest then
 		deps.Quest.track(player, stat, n)
+	end
+	if FIRSTS[stat] and deps.Analytics then
+		deps.Analytics.first(player, stat)
+	end
+end
+
+function PlayerService.setAnalytics(a: any)
+	deps.Analytics = a
+end
+
+function PlayerService.onboarding(player: Player, step: number, name: string)
+	if deps.Analytics then
+		deps.Analytics.onboarding(player, step, name)
 	end
 end
 
@@ -845,6 +910,10 @@ local function onInteract(player: Player, target: any)
 		deps.Vault.interact(player, target)
 		return
 	end
+	if target:GetAttribute("Use") and deps.Buildings then
+		deps.Buildings.use(player, target)
+		return
+	end
 	local m = if target:IsA("Model") then target else target:FindFirstAncestorOfClass("Model")
 	if not m or not m.PrimaryPart then
 		return
@@ -1028,6 +1097,15 @@ local function saveData(player: Player)
 		vip = player:GetAttribute("VIP") == true,
 		offlinePass = player:GetAttribute("OfflinePass") == true,
 		starter = player:GetAttribute("StarterBought") == true,
+		firsts = (function()
+			local out = {}
+			for k, v in player:GetAttributes() do
+				if v == true and string.sub(k, 1, 6) == "First_" then
+					table.insert(out, k)
+				end
+			end
+			return out
+		end)(),
 		starterSeen = player:GetAttribute("StarterSeen") == true,
 		shieldLeft = math.max(0, attrN(player, "ShieldUntil", 0) - now()),
 	}
@@ -1096,6 +1174,7 @@ local function onRebirth(player: Player)
 		player:SetAttribute("Up_" .. u.key, 0)
 	end
 	player:SetAttribute("Rebirths", n + 1)
+	PlayerService.track(player, "rebirth", 1)
 	cp.bank = 0
 	refreshSign(plot)
 	saveData(player)
@@ -1127,6 +1206,13 @@ local function onPlayerAdded(player: Player)
 	local safe = if isNew then Config.NewPlayerSafe else math.max(0, tonumber(data.safeLeft) or 0)
 	player:SetAttribute("SafeUntil", now() + safe)
 	player:SetAttribute("StarterBought", data.starter == true)
+	if typeof(data.firsts) == "table" then
+		for _, k in data.firsts do
+			if typeof(k) == "string" and string.sub(k, 1, 6) == "First_" then
+				player:SetAttribute(k, true)
+			end
+		end
+	end
 	player:SetAttribute("StarterSeen", data.starterSeen == true)
 	if (tonumber(data.shieldLeft) or 0) > 0 then
 		player:SetAttribute("ShieldUntil", now() + (tonumber(data.shieldLeft) or 0))
@@ -1476,6 +1562,9 @@ function PlayerService.start(services: any)
 			return
 		end
 		if deps.Vault and deps.Vault.damage(player, pos + fwd * 2, Config.PeckRange, dmg) then
+			return
+		end
+		if deps.Buildings and deps.Buildings.peck(player, pos + fwd * 2) then
 			return
 		end
 		-- other pigeons: only thieves carrying birds, or anyone intruding on your coop

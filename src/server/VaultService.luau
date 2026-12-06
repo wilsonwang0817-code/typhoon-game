@@ -10,7 +10,7 @@ local Net = require(script.Parent:WaitForChild("Net"))
 
 local VaultService = {}
 
-type VEgg = { k: string, best: boolean?, readyAt: number, part: BasePart? }
+type VEgg = { k: string, best: boolean?, readyAt: number, part: BasePart?, rec: { b: string, m: string }? }
 type Vault = {
 	eggs: { VEgg },
 	shieldUntil: number?,
@@ -129,6 +129,17 @@ function VaultService.store(plot: number, k: string, best: boolean?, left: numbe
 	local owner = ownerOf(plot)
 	local speed = if owner and owner:GetAttribute("HatchSpeed") then Config.Boost.hatchSpeed else 1
 	table.insert(v.eggs, { k = k, best = best, readyAt = now() + (left or hatchSecs(k) / speed) })
+	sync(plot)
+	return true
+end
+
+-- A pigeon that already hatched (store draw with a full coop): waits in the vault for a free slot.
+function VaultService.storeFixed(plot: number, rec: { b: string, m: string }): boolean
+	local v = vaults[plot]
+	if not v or #v.eggs >= slotsOf(plot) then
+		return false
+	end
+	table.insert(v.eggs, { k = "premium", readyAt = now(), rec = rec })
 	sync(plot)
 	return true
 end
@@ -273,7 +284,7 @@ function VaultService.serialize(plot: number?): { any }
 	local v = plot and vaults[plot]
 	if v then
 		for _, e in v.eggs do
-			table.insert(out, { k = e.k, best = e.best, at = os.time() + math.max(0, e.readyAt - now()) })
+			table.insert(out, { k = e.k, best = e.best, at = os.time() + math.max(0, e.readyAt - now()), b = e.rec and e.rec.b, m = e.rec and e.rec.m })
 		end
 	end
 	return out
@@ -289,7 +300,8 @@ function VaultService.load(plot: number, data: any)
 		for _, e in data do
 			if typeof(e) == "table" and typeof(e.k) == "string" and Config.EggInfo(e.k) and #v.eggs < V.slots + Config.Boost.vaultPlus then
 				local left = if tonumber(e.at) then (tonumber(e.at) :: number) - os.time() else (tonumber(e.left) or 0)
-				table.insert(v.eggs, { k = e.k, best = e.best == true, readyAt = now() + math.max(0, left) })
+				local fixed = if typeof(e.b) == "string" and Config.Breeds[e.b] then { b = e.b, m = if typeof(e.m) == "string" then e.m else "" } else nil
+				table.insert(v.eggs, { k = e.k, best = e.best == true, readyAt = now() + math.max(0, left), rec = fixed })
 			end
 		end
 	end
@@ -335,7 +347,8 @@ local function tick(dt: number)
 					if e.part and not e.part:GetAttribute("Ready") then
 						changed = true
 					end
-					local rec = Boss.rollEgg(e.k, e.best)
+					local rec = e.rec or Boss.rollEgg(e.k, e.best)
+					e.rec = rec -- roll once, so a full coop doesn't reroll it every tick
 					if PS.addToCoop(owner, rec) then
 						removeEgg(plot, i)
 						Net.toast(owner, "tEggHatch", rec)

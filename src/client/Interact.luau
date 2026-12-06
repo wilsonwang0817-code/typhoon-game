@@ -94,6 +94,20 @@ local function describe(t: Instance): (string, Color3)
 		end
 		return label, Color3.fromRGB(255, 230, 140)
 	end
+	local use = t:GetAttribute("Use")
+	if use == "cage" then
+		if t:GetAttribute("Ready") == true then
+			return Config.T("pCage"), Color3.fromRGB(140, 230, 150)
+		end
+		return Config.T("pCageWait"), Color3.fromRGB(210, 215, 222)
+	elseif use == "study" then
+		return Config.T("pStudy"), Color3.fromRGB(140, 220, 255)
+	elseif use == "mutator" then
+		return Config.T("pMutator"), Color3.fromRGB(120, 255, 200)
+	end
+	if t.Name == "TrainingBag" then
+		return Config.T("pBag"), Color3.fromRGB(255, 170, 120)
+	end
 	if t.Name == "Vault" then
 		local function n(k: string): number
 			local v = t:GetAttribute(k)
@@ -167,6 +181,16 @@ local function candidates(out: { Instance })
 			local v = pm:FindFirstChild("Vault")
 			if v then
 				table.insert(out, v)
+			end
+		end
+	end
+	local shops = city0 and city0:FindFirstChild("Buildings")
+	if shops then
+		for _, shop in shops:GetChildren() do
+			for _, d in shop:GetChildren() do
+				if (d:IsA("Model") and d:GetAttribute("Use")) or d.Name == "TrainingBag" then
+					table.insert(out, d)
+				end
 			end
 		end
 	end
@@ -246,6 +270,10 @@ end
 
 -- Boss eggs: hold to grab (the server times it and cancels it if you get hit).
 local grabbing = false
+function Interact.hasTarget(): boolean
+	return target ~= nil
+end
+
 function Interact.release()
 	if grabbing then
 		grabbing = false
@@ -255,6 +283,11 @@ function Interact.release()
 end
 
 function Interact.fire()
+	if target and target.Name == "TrainingBag" then
+		local peck = Remotes:WaitForChild("Peck") :: RemoteEvent
+		peck:FireServer()
+		return
+	end
 	if target and target.Name == "BossEgg" then
 		grabbing = true
 		local remote = Remotes:WaitForChild("Grab") :: RemoteEvent

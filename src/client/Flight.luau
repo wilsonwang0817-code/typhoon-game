@@ -76,6 +76,37 @@ local camPos = Vector3.new(0, 20, 40)
 local look = Vector3.zero
 local gamepad = Vector2.zero
 local flapPressed, flapHeld, diveHeld = false, false, false
+local dropHeld, nextDrop = false, 0
+local orbitYaw, orbitPitch, orbitAt, camZoom = 0, 0, 0, 1
+local orbitTouch: InputObject? = nil
+
+-- camera input: right-drag / wheel on PC, one-finger drag on empty screen on phones
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.Touch and not orbitTouch then
+		orbitTouch = input
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input == orbitTouch then
+		orbitTouch = nil
+	end
+end)
+UserInputService.InputChanged:Connect(function(input, processed)
+	if input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
+		camZoom = math.clamp(camZoom - input.Position.Z * 0.1, 0.6, 1.8)
+	elseif input.UserInputType == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+		orbitYaw = math.clamp(orbitYaw - input.Delta.X * 0.008, -math.pi, math.pi)
+		orbitPitch = math.clamp(orbitPitch + input.Delta.Y * 0.006, -0.4, 1.0)
+		orbitAt = os.clock()
+	elseif input == orbitTouch then
+		orbitYaw = math.clamp(orbitYaw - input.Delta.X * 0.01, -math.pi, math.pi)
+		orbitPitch = math.clamp(orbitPitch + input.Delta.Y * 0.008, -0.4, 1.0)
+		orbitAt = os.clock()
+	end
+end)
 
 local function attr(k: string): number
 	local v = player:GetAttribute(k)
@@ -254,33 +285,46 @@ local function updateReticle()
 			end
 			p += seg
 		end
-		if land and st.pos.Y - land.Y > 5 then
+		if land and st.pos.Y - land.Y > 3 then
 			show = true
-			reticle.CFrame = CFrame.new(land + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-			-- red when something worth hitting is under it
-			local onTarget = false
+			-- lock onto the nearest worthwhile target near the landing point (the server homes the drop there)
+			local lockPos: Vector3? = nil
+			local bestD = Config.DropHoming * 0.6
+			local function consider(p: Vector3)
+				local hd = Vector3.new(p.X - land.X, 0, p.Z - land.Z).Magnitude
+				if hd < bestD and p.Y < st.pos.Y then
+					bestD = hd
+					lockPos = p
+				end
+			end
 			for _, n in { "Creatures", "NPCs" } do
 				local f = workspace:FindFirstChild(n)
-				if f and not onTarget then
+				if f then
 					for _, m in f:GetChildren() do
-						if m:IsA("Model") and m.PrimaryPart and Vector3.new(m.PrimaryPart.Position.X - land.X, 0, m.PrimaryPart.Position.Z - land.Z).Magnitude < 5 then
-							onTarget = true
-							break
+						if m:IsA("Model") and m.PrimaryPart then
+							consider(m.PrimaryPart.Position)
 						end
 					end
 				end
 			end
-			if not onTarget then
-				for _, other in Players:GetPlayers() do
-					local ch = other.Character
-					if other ~= player and ch and ch.PrimaryPart and Vector3.new(ch.PrimaryPart.Position.X - land.X, 0, ch.PrimaryPart.Position.Z - land.Z).Magnitude < 5 then
-						onTarget = true
-						break
-					end
+			for _, other in Players:GetPlayers() do
+				local ch = other.Character
+				if other ~= player and ch and ch.PrimaryPart and (tonumber(other:GetAttribute("CarryCount")) or 0) > 0 then
+					consider(ch.PrimaryPart.Position)
 				end
 			end
-			reticle.Color = onTarget and Color3.fromRGB(255, 70, 60) or Color3.fromRGB(255, 255, 255)
-			reticle.Transparency = onTarget and 0.2 or 0.55
+			local lp = lockPos
+			if lp then
+				reticle.CFrame = CFrame.new(Vector3.new(lp.X, land.Y + 0.12, lp.Z)) * CFrame.Angles(0, 0, math.pi / 2)
+				reticle.Size = Vector3.new(0.15, 6, 6)
+				reticle.Color = Color3.fromRGB(255, 70, 60)
+				reticle.Transparency = 0.15
+			else
+				reticle.CFrame = CFrame.new(land + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+				reticle.Size = Vector3.new(0.15, 4.5, 4.5)
+				reticle.Color = Color3.fromRGB(255, 255, 255)
+				reticle.Transparency = 0.55
+			end
 		end
 	end
 	if not show then
@@ -426,8 +470,14 @@ local function step(dt: number)
 	camera.CameraType = Enum.CameraType.Scriptable
 	local f = fwd()
 	local air = st.mode == "air"
-	local dist = air and (24 + st.speed * 0.12) or 17
-	local want = st.pos - f * dist + Vector3.new(0, air and 7 or 6.5, 0)
+	local dist = (air and (24 + st.speed * 0.12) or 17) * camZoom
+	-- manual orbit (right mouse drag / touch drag) springs back behind the pigeon after a moment
+	if os.clock() - orbitAt > 1.5 then
+		orbitYaw *= math.max(0, 1 - dt * 3)
+		orbitPitch *= math.max(0, 1 - dt * 3)
+	end
+	local back = CFrame.Angles(0, orbitYaw, 0):VectorToWorldSpace(-f)
+	local want = st.pos + back * dist * math.cos(orbitPitch) + Vector3.new(0, (air and 7 or 6.5) + dist * math.sin(orbitPitch), 0)
 	local dir = want - st.pos
 	local hit = workspace:Spherecast(st.pos, 1, dir, castParams)
 	if hit then
@@ -445,6 +495,10 @@ local function step(dt: number)
 	local fov = air and (70 + math.max(0, st.speed - F.BaseSpeed) * 0.35) or 66
 	camera.FieldOfView += (fov - camera.FieldOfView) * math.min(1, dt * 3)
 	updateReticle()
+	if dropHeld and os.clock() >= nextDrop then
+		nextDrop = os.clock() + Config.DropRepeat
+		poop()
+	end
 	wasDiving = st.dive
 	if Flight.audio then
 		Flight.audio.loop("steps", st.mode == "ground" and math.abs(st.speed) > 1)
@@ -527,10 +581,14 @@ function Flight.action(name: string, down: boolean)
 		elseif not down and Flight.onInteractUp then
 			Flight.onInteractUp()
 		end
+	elseif name == "drop" then
+		dropHeld = down
+		if down then
+			poop()
+			nextDrop = os.clock() + Config.DropRepeat
+		end
 	elseif not down then
 		return
-	elseif name == "drop" then
-		poop()
 	elseif name == "peck" then
 		peck()
 	elseif name == "dart" then

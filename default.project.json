@@ -67,6 +67,12 @@
         },
         "Rebirth": {
           "$className": "RemoteEvent"
+        },
+        "Feedback": {
+          "$className": "RemoteEvent"
+        },
+        "Gacha": {
+          "$className": "RemoteEvent"
         }
       }
     },

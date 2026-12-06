@@ -180,6 +180,9 @@ Config.Food = {
 	fries = { base = 12, secs = 4 },
 	pizza = { base = 30, secs = 10 },
 	hotdog = { base = 40, secs = 12 },
+	donut = { base = 35, secs = 10 },
+	popcorn = { base = 25, secs = 8 },
+	burger = { base = 45, secs = 14 },
 	suit = { base = 15, secs = 3 },
 	coin = { base = 0, secs = 0 },
 	-- nature
@@ -216,8 +219,9 @@ Config.PeckPerLevel = 5 -- per "beak" upgrade level
 Config.PeckRange = 8
 Config.PeckCooldown = 0.45
 Config.DropDamage = 15
-Config.DropHoming = 12 -- air drops curve toward targets within this many studs
-Config.DropHitRadius = 4
+Config.DropHoming = 26 -- air drops curve toward targets within this many studs
+Config.DropRepeat = 0.35 -- hold the drop key to keep dropping
+Config.DropHitRadius = 6
 Config.Combat = {
 	DartCharges = 3,
 	DartRegen = 1.5, -- seconds per charge
@@ -317,6 +321,7 @@ Config.SpecialEggs = {
 	party = { tier = 6, eggMin = 5, eggMax = 8, special = "og", specialChance = 0.002 },
 	-- Robux egg: shown odds are 25% each Legendary / Mythic / Divine / Celestial
 	premium = { tier = 6, eggMin = 5, eggMax = 8 },
+	museum = { tier = 5, eggMin = 4, eggMax = 7 }, -- the museum's golden egg exhibit
 }
 
 function Config.EggInfo(key: string)
@@ -327,6 +332,97 @@ function Config.EggInfo(key: string)
 	end
 	return Config.CreatureEggs[key] or Config.SpecialEggs[key]
 end
+
+Config.Version = "1.7"
+Config.FeedbackMax = 300
+Config.FeedbackCooldown = 60
+
+-- Controls help: { key label, what it does } (string keys)
+Config.HelpKeys = {
+	{ "hk_space", "hd_flap" }, { "hk_wasd", "hd_steer" }, { "hk_shift", "hd_dive" }, { "hk_e", "hd_e" },
+	{ "hk_r", "hd_peck" }, { "hk_t", "hd_dart" }, { "hk_g", "hd_gust" }, { "hk_f", "hd_drop" },
+	{ "hk_q", "hd_coo" }, { "hk_mouse", "hd_cam" },
+}
+Config.HelpTouch = {
+	{ "ht_stick", "hd_steer" }, { "btnFlap", "hd_flapTouch" }, { "btnDive", "hd_dive" }, { "btnInteract", "hd_e" },
+	{ "btnPeck", "hd_peck" }, { "btnDart", "hd_dart" }, { "btnGust", "hd_gust" }, { "btnDrop", "hd_dropTouch" },
+	{ "ht_drag", "hd_cam" },
+}
+
+-- Robux egg draws (paid random items: odds are shown in the store and the result screen).
+-- rarity weights in percent; mutation chances are rolled separately.
+Config.Gacha = {
+	rare = { robuxKey = "eggRare", odds = { [3] = 50, [4] = 35, [5] = 12, [6] = 3 } },
+	premium = { robuxKey = "premiumEgg", odds = { [5] = 40, [6] = 35, [7] = 18, [8] = 6, [9] = 1 } },
+	-- 10 premium draws; the 10th is at least Divine
+	premium10 = { robuxKey = "premiumEgg10", odds = { [5] = 40, [6] = 35, [7] = 18, [8] = 6, [9] = 1 }, count = 10, guarantee = 7 },
+	mutations = { gold = 8, neon = 3, diamond = 1, rainbow = 0.5 },
+}
+
+-- "Rare 50% · Epic 35% · ..." in the player's language (also shown on the result screen).
+function Config.GachaOddsText(which: string): string
+	local g = Config.Gacha[which]
+	if not g then
+		return ""
+	end
+	local parts = {}
+	for tier = 1, #Config.Rarities do
+		local o = g.odds[tier]
+		if o then
+			table.insert(parts, Config.T("r_" .. Config.Rarities[tier].key) .. " " .. o .. "%")
+		end
+	end
+	local muts = {}
+	for _, k in { "gold", "neon", "diamond", "rainbow" } do
+		table.insert(muts, Config.T("m_" .. k) .. " " .. Config.Gacha.mutations[k] .. "%")
+	end
+	local txt = table.concat(parts, " · ") .. "\n" .. Config.T("mutChance") .. ": " .. table.concat(muts, " · ")
+	if g.guarantee then
+		txt ..= "\n" .. Config.T("gachaGuarantee", Config.T("r_" .. Config.Rarities[g.guarantee].key))
+	end
+	return txt
+end
+
+-- Enterable buildings (ground floor shells on city lots, door facing the street). Each has hostile
+-- staff, loot and/or a special function. pos = lot centre (Layout lots at block +-26).
+Config.Buildings = {
+	{ key = "pizza", pos = Vector3.new(186, 0, 26), food = "pizza", foodN = 6, staff = { "chef" }, color = Color3.fromRGB(200, 60, 40) },
+	{ key = "burger", pos = Vector3.new(186, 0, -26), food = "burger", foodN = 6, staff = { "chef" }, color = Color3.fromRGB(240, 170, 40) },
+	{ key = "mart", pos = Vector3.new(26, 0, -186), food = "fries", foodN = 10, staff = { "janitor", "janitor" }, color = Color3.fromRGB(60, 150, 90) },
+	{ key = "donut", pos = Vector3.new(-26, 0, -186), food = "donut", foodN = 8, staff = { "cop", "cop" }, color = Color3.fromRGB(240, 130, 180) },
+	{ key = "bank", pos = Vector3.new(-186, 0, -26), special = "vaultCoins", staff = { "guard", "guard" }, lasers = 3, color = Color3.fromRGB(70, 90, 130) },
+	{ key = "museum", pos = Vector3.new(-26, 0, 186), special = "goldenEgg", staff = { "guard", "guard" }, lasers = 4, color = Color3.fromRGB(200, 190, 160) },
+	{ key = "petshop", pos = Vector3.new(-186, 0, 186), special = "cages", staff = { "keeper" }, color = Color3.fromRGB(120, 200, 220) },
+	{ key = "gym", pos = Vector3.new(186, 0, -186), special = "bags", staff = { "lifter" }, color = Color3.fromRGB(60, 60, 70) },
+	{ key = "lab", pos = Vector3.new(-186, 0, -186), special = "mutator", staff = { "scientist" }, lasers = 2, color = Color3.fromRGB(180, 230, 210) },
+	{ key = "library", pos = Vector3.new(-26, 0, 134), special = "study", staff = { "librarian" }, color = Color3.fromRGB(140, 100, 70) },
+	{ key = "cinema", pos = Vector3.new(-134, 0, -26), food = "popcorn", foodN = 8, staff = { "usher" }, color = Color3.fromRGB(150, 40, 60) },
+	{ key = "subway", pos = Vector3.new(186, 0, 186), food = "crumb", foodN = 12, staff = { "subrat", "subrat", "subrat" }, color = Color3.fromRGB(90, 96, 104) },
+}
+Config.BuildingSize = Vector3.new(40, 16, 40) -- interior shell
+Config.FoodRespawn = 25
+Config.VaultCoins = { n = 8, secs = 20, min = 40, every = 150 } -- each coin = max(min, income x secs)
+Config.GoldenEggEvery = 480
+Config.CageEvery = 240 -- per cage
+Config.StudyXP = 40
+Config.StudyEvery = 120
+Config.BagXP = 4
+Config.Mutator = { pct = 0.5, min = 500, odds = { gold = 40, neon = 20, diamond = 10, rainbow = 5, galaxy = 1 } } -- cost = max(min, pigeon price x pct)
+Config.LaserSpeed = 0.7
+
+-- Hostile building staff (humans) and subway rats. Stats like creatures; they never leave their building.
+Config.Staff = {
+	chef = { hp = 120, speed = 14, range = 6, cd = 1.6, reward = 250, outfit = { Color3.fromRGB(245, 245, 245), Color3.fromRGB(60, 60, 70), Color3.fromRGB(255, 255, 255) } },
+	janitor = { hp = 100, speed = 12, range = 7, cd = 1.8, reward = 200, outfit = { Color3.fromRGB(70, 130, 90), Color3.fromRGB(50, 80, 60), Color3.fromRGB(240, 200, 60) } },
+	cop = { hp = 220, speed = 18, range = 7, cd = 1.3, reward = 600, outfit = { Color3.fromRGB(40, 60, 120), Color3.fromRGB(30, 35, 60), Color3.fromRGB(30, 40, 90) } },
+	guard = { hp = 260, speed = 18, range = 7, cd = 1.2, reward = 800, outfit = { Color3.fromRGB(50, 50, 60), Color3.fromRGB(30, 30, 36), Color3.fromRGB(20, 20, 24) } },
+	keeper = { hp = 140, speed = 15, range = 6, cd = 1.5, reward = 350, outfit = { Color3.fromRGB(240, 170, 60), Color3.fromRGB(60, 80, 120), Color3.fromRGB(120, 200, 220) } },
+	lifter = { hp = 400, speed = 10, range = 8, cd = 2.0, reward = 900, scale = 1.4, outfit = { Color3.fromRGB(220, 40, 40), Color3.fromRGB(30, 30, 30), Color3.fromRGB(230, 180, 140) } },
+	scientist = { hp = 180, speed = 16, range = 6, cd = 1.4, reward = 600, outfit = { Color3.fromRGB(250, 250, 250), Color3.fromRGB(70, 70, 90), Color3.fromRGB(120, 255, 200) } },
+	librarian = { hp = 120, speed = 12, range = 9, cd = 1.6, reward = 300, outfit = { Color3.fromRGB(150, 80, 120), Color3.fromRGB(80, 60, 50), Color3.fromRGB(200, 200, 210) } },
+	usher = { hp = 130, speed = 15, range = 6, cd = 1.5, reward = 300, outfit = { Color3.fromRGB(150, 30, 40), Color3.fromRGB(30, 30, 30), Color3.fromRGB(230, 190, 60) } },
+	subrat = { hp = 60, speed = 17, range = 5, cd = 1.6, reward = 150, base = "rat" },
+}
 
 -- Tutorial: one step at a time, each pays out; the last step's egg is a guaranteed Epic.
 -- stat = what to do (counted by PlayerService.track), n = how many, coins = reward.
@@ -488,7 +584,7 @@ end
 -- When your coins hit zero you're knocked out and respawn at your coop.
 Config.HitLossPct = 0.04
 Config.HitLossMin = 10
-Config.HitMult = { car = 1.5, creature = 1.5, guard = 1, cat = 1, peck = 1.25, dart = 1.25, dive = 1.5, gust = 1, splat = 0.75 }
+Config.HitMult = { laser = 1.25, npc = 1.25, car = 1.5, creature = 1.5, guard = 1, cat = 1, peck = 1.25, dart = 1.25, dive = 1.5, gust = 1, splat = 0.75 }
 -- Bosses take a straight percentage of your coins (no minimum, so they can't knock you out).
 Config.BossHitPct = 0.08
 -- Hit by another player: what you carry (recruited pigeons, grabbed eggs) drops as loot anyone can
@@ -513,7 +609,7 @@ local S = {}
 S.en = {
 	title = "Pigeon Empire",
 	welcomeTitle = "Build your pigeon empire!",
-	welcomeBody = "Fly around the city and recruit wild pigeons. Bring them home to your rooftop coop, where they earn coins every second. Rare pigeons hide on high rooftops. Steal from other coops, guard your own, and team up when Pest Control raids the city.",
+	welcomeBody = "Fly around the city, recruit wild pigeons and raid the shops (pizza, bank, museum...). Bring them home to your rooftop coop, where they earn coins every second. Rare pigeons hide on high rooftops. Steal from other coops, guard your own, and team up when Pest Control raids the city.",
 	welcomeKeys = "Space take off / flap · A/D turn · W/S speed · Shift dive (crash into enemies!) · E interact · R peck · T feather dart · G wing gust · F air drop · Q coo",
 	play = "Let's fly!",
 	coins = "%s",
@@ -701,8 +797,6 @@ S.en = {
 	store_trail_d = "Your pigeon leaves a rainbow trail",
 	store_starter = "Starter Pack",
 	store_starter_d = "Lots of coins + a Daily Egg + a Premium Egg + server luck. Best value!",
-	store_premiumEgg = "Premium Egg",
-	store_premiumEgg_d = "Goes to your vault. Odds: Legendary 25% · Mythic 25% · Divine 25% · Celestial 25%",
 	store_luck = "Server Luck x2",
 	store_luck_d = "15 min of rarer spawns and mutations for everyone. Odds: rare-or-better spawn chance x2",
 	store_instantHatch = "Instant Hatch",
@@ -741,6 +835,102 @@ S.en = {
 	shieldOn = "Shield %s",
 	grabBoostOn = "Quick Claws %s",
 	bossQueued = "Boss summoned! It arrives right after the current fight",
+	store_eggRare = "Rare Egg Draw",
+	store_eggRare_d = "Hatches right away into a Rare-or-better pigeon",
+	store_premiumEgg = "Premium Egg Draw",
+	store_premiumEgg_d = "Hatches right away into a Legendary-or-better pigeon",
+	store_premiumEgg10 = "Premium Egg x10",
+	store_premiumEgg10_d = "10 premium draws in one go",
+	tab_eggs = "Eggs",
+	mutChance = "Mutation",
+	gachaGuarantee = "The 10th is at least %s",
+	gachaTitle = "Egg hatched!",
+	gachaAgain = "Draw again",
+	tGachaBig = "%s hatched a %s from the store!",
+	tBirdInVault = "Your coop is full, so the pigeon waits in your egg vault",
+	bld_pizza = "Pizza Palace",
+	bld_burger = "Big Bun Burgers",
+	bld_mart = "SuperMart",
+	bld_donut = "Donut Precinct",
+	bld_bank = "First Crumb Bank",
+	bld_museum = "Museum of Pigeon History",
+	bld_petshop = "Paws & Claws Pets",
+	bld_gym = "Iron Feather Gym",
+	bld_lab = "Mutation Lab",
+	bld_library = "Quiet Library",
+	bld_cinema = "Pop Cinema",
+	bld_subway = "Subway Station",
+	c_chef = "Angry Chef",
+	c_janitor = "Janitor",
+	c_cop = "Donut Cop",
+	c_guard = "Security Guard",
+	c_keeper = "Shopkeeper",
+	c_lifter = "Gym Bro",
+	c_scientist = "Mad Scientist",
+	c_librarian = "Librarian",
+	c_usher = "Usher",
+	c_subrat = "Subway Rat",
+	c_museum = "Golden Museum",
+	pCage = "Free the pigeon!",
+	pCageWait = "Empty cage (refills soon)",
+	pStudy = "Study (+XP)",
+	pMutator = "Mutation machine: put in the pigeon you carry",
+	pBag = "Peck the bag for XP",
+	tCage = "You freed a %s! Fly it home",
+	tCageCd = "This cage is empty for now",
+	tStudy = "You studied hard: +%d XP",
+	tStudyCd = "Too tired to study. Try again in %s",
+	tMutNoBird = "Carry a pigeon (not stolen) to the machine first",
+	tMutCost = "The machine costs %s coins",
+	tMutated = "The machine made: %s",
+	tGoldenEgg = "The Museum put out its Golden Egg! Beware the lasers",
+	btnHelp = "Controls",
+	menu = "Menu",
+	btnFeedback = "Feedback",
+	helpOpen = "How to play (controls)",
+	helpTitle = "Controls",
+	helpTips = "Tips",
+	hk_space = "Space",
+	hk_wasd = "W A S D",
+	hk_shift = "Shift",
+	hk_e = "E (hold)",
+	hk_r = "R",
+	hk_t = "T",
+	hk_g = "G",
+	hk_f = "F (hold)",
+	hk_q = "Q",
+	hk_mouse = "Right mouse / wheel",
+	ht_stick = "Left stick",
+	ht_drag = "Drag screen",
+	hd_flap = "Take off / flap. Hold to keep climbing",
+	hd_flapTouch = "Take off / flap. Hold to keep climbing",
+	hd_steer = "Turn left/right, speed up/slow down",
+	hd_dive = "Dive fast; crash into enemies and thieves",
+	hd_e = "Recruit, steal, grab eggs (hold), use machines, open your nest",
+	hd_peck = "Peck: hit creatures, staff, thieves and vault locks",
+	hd_dart = "Feather dart: auto-aims at the nearest enemy",
+	hd_gust = "Wing gust: push everything around you away",
+	hd_drop = "Air drop (poop!). Locks onto the target under the red ring; hold to keep dropping",
+	hd_dropTouch = "Air drop: auto-locks the target under you, hold to keep dropping",
+	hd_coo = "Coo",
+	hd_cam = "Turn the camera",
+	tip1 = "Fly into the coloured ring on the ground to eat food",
+	tip2 = "Bring recruited pigeons home: the arrow shows the way",
+	tip3 = "Buildings with signs can be entered: food, gold and eggs inside, but staff will chase you",
+	tip4 = "Keep a guard at your coop so thieves get knocked away",
+	tip5 = "Getting hit drops what you carry: fly home before rivals catch you",
+	tip6 = "The AFK lounge around the fountain pays you while you rest",
+	fbTitle = "Send feedback",
+	fbBody = "Found a bug or have an idea? Tell us in one line. Your level and device are sent too.",
+	fb_bug = "Bug",
+	fb_idea = "Idea",
+	fb_hard = "Too hard",
+	fb_easy = "Too easy",
+	fbSend = "Send",
+	fbPlaceholder = "What happened / what would make it better?",
+	tFbSent = "Thanks! Feedback sent",
+	tFbWait = "Please wait a minute before sending more",
+	tDropLock = "LOCKED",
 	btnUpgrades = "Upgrades",
 	btnStore = "Store",
 	close = "Close",
@@ -925,7 +1115,7 @@ S.en = {
 S.zh = {
 	title = "鴿子帝國",
 	welcomeTitle = "打造你的鴿子帝國！",
-	welcomeBody = "在城市裡飛來飛去招募野鴿，把牠們帶回你的屋頂鴿舍，牠們每秒都會幫你賺錢。稀有的鴿子常躲在高樓屋頂。偷別人的鴿子、守好自己的鴿舍；PEST CONTROL 來掃蕩時，跟大家合作打破鳥籠！",
+	welcomeBody = "在城市裡飛來飛去招募野鴿、闖進各種店家（披薩店、銀行、博物館……），把牠們帶回你的屋頂鴿舍，牠們每秒都會幫你賺錢。稀有的鴿子常躲在高樓屋頂。偷別人的鴿子、守好自己的鴿舍；PEST CONTROL 來掃蕩時，跟大家合作打破鳥籠！",
 	welcomeKeys = "空白鍵 起飛／拍翅 · A／D 轉彎 · W／S 加減速 · Shift 俯衝（可撞擊敵人）· E 互動 · R 啄 · T 羽毛鏢 · G 振翅風壓 · F 空投 · Q 咕咕",
 	play = "起飛！",
 	coins = "%s",
@@ -1113,8 +1303,6 @@ S.zh = {
 	store_trail_d = "你的鴿子飛過會留下彩虹",
 	store_starter = "新手禮包",
 	store_starter_d = "大量金幣＋每日蛋＋高級蛋＋全服幸運，最划算！",
-	store_premiumEgg = "高級蛋",
-	store_premiumEgg_d = "放進蛋櫃。機率：傳說 25%、神話 25%、神聖 25%、天界 25%",
 	store_luck = "全服幸運 x2",
 	store_luck_d = "15 分鐘內全服稀有鴿和變種更常出現。機率：稀有以上出現率 x2",
 	store_instantHatch = "立即孵化",
@@ -1153,6 +1341,102 @@ S.zh = {
 	shieldOn = "護盾 %s",
 	grabBoostOn = "快手爪 %s",
 	bossQueued = "BOSS 召喚成功！這場打完馬上出現",
+	store_eggRare = "稀有蛋抽獎",
+	store_eggRare_d = "當場孵化，至少稀有級",
+	store_premiumEgg = "高級蛋抽獎",
+	store_premiumEgg_d = "當場孵化，至少傳說級",
+	store_premiumEgg10 = "高級蛋 10 連抽",
+	store_premiumEgg10_d = "一次抽 10 顆高級蛋",
+	tab_eggs = "抽蛋",
+	mutChance = "變種",
+	gachaGuarantee = "第 10 抽保底%s以上",
+	gachaTitle = "蛋孵出來了！",
+	gachaAgain = "再抽一次",
+	tGachaBig = "%s 在商店孵出了 %s！",
+	tBirdInVault = "鴿舍滿了，鴿子先在蛋櫃等空位",
+	bld_pizza = "披薩宮殿",
+	bld_burger = "大圓麵包漢堡",
+	bld_mart = "超級市場",
+	bld_donut = "甜甜圈警局",
+	bld_bank = "第一麵包屑銀行",
+	bld_museum = "鴿子歷史博物館",
+	bld_petshop = "爪爪寵物店",
+	bld_gym = "鐵羽健身房",
+	bld_lab = "變種實驗室",
+	bld_library = "安靜圖書館",
+	bld_cinema = "爆米花電影院",
+	bld_subway = "地鐵站",
+	c_chef = "暴怒主廚",
+	c_janitor = "清潔工",
+	c_cop = "甜甜圈警察",
+	c_guard = "保全",
+	c_keeper = "店長",
+	c_lifter = "健身猛男",
+	c_scientist = "瘋狂科學家",
+	c_librarian = "圖書館員",
+	c_usher = "帶位員",
+	c_subrat = "地鐵老鼠",
+	c_museum = "博物館黃金",
+	pCage = "放出籠子裡的鴿子！",
+	pCageWait = "空籠子（稍後補貨）",
+	pStudy = "讀書（+經驗）",
+	pMutator = "變種機：放入你腳上的鴿子",
+	pBag = "啄沙包賺經驗",
+	tCage = "你救出了 %s！帶回家",
+	tCageCd = "這個籠子暫時空了",
+	tStudy = "認真讀書：+%d 經驗",
+	tStudyCd = "讀累了，%s 後再來",
+	tMutNoBird = "先抓一隻鴿子（不能是偷來的）到機器前",
+	tMutCost = "機器要 %s 鴿子幣",
+	tMutated = "機器變出了：%s",
+	tGoldenEgg = "博物館擺出黃金蛋了！小心雷射",
+	btnHelp = "操作說明",
+	menu = "選單",
+	btnFeedback = "意見回饋",
+	helpOpen = "怎麼玩（操作說明）",
+	helpTitle = "操作說明",
+	helpTips = "小技巧",
+	hk_space = "空白鍵",
+	hk_wasd = "W A S D",
+	hk_shift = "Shift",
+	hk_e = "E（可長按）",
+	hk_r = "R",
+	hk_t = "T",
+	hk_g = "G",
+	hk_f = "F（可長按）",
+	hk_q = "Q",
+	hk_mouse = "滑鼠右鍵／滾輪",
+	ht_stick = "左邊搖桿",
+	ht_drag = "拖曳畫面",
+	hd_flap = "起飛／拍翅，按住會一直往上飛",
+	hd_flapTouch = "起飛／拍翅，按住會一直往上飛",
+	hd_steer = "左右轉彎、前後加減速",
+	hd_dive = "俯衝加速，可以撞擊敵人和小偷",
+	hd_e = "招募、偷鴿、搶蛋（長按）、用機器、開鳥巢",
+	hd_peck = "啄擊：打生物、店員、小偷、蛋櫃鎖",
+	hd_dart = "羽毛鏢：自動瞄準最近的敵人",
+	hd_gust = "振翅風壓：把身邊的東西推開",
+	hd_drop = "空投（鳥屎！）：自動鎖定紅圈下的目標，按住連續空投",
+	hd_dropTouch = "空投：自動鎖定你下方的目標，按住連續空投",
+	hd_coo = "咕咕叫",
+	hd_cam = "轉動鏡頭",
+	tip1 = "飛進地上的彩色光圈就會吃到食物",
+	tip2 = "把招募的鴿子帶回家，箭頭會指路",
+	tip3 = "有招牌的建築可以飛進去：裡面有食物、金幣和蛋，但店員會追你",
+	tip4 = "在鴿舍放保鑣，小偷來會被打飛",
+	tip5 = "被打中會掉東西：趁對手追上前先飛回家",
+	tip6 = "噴水池旁的掛機區，休息也會賺錢",
+	fbTitle = "意見回饋",
+	fbBody = "遇到 Bug 或有點子？用一句話告訴我們。會一起送出你的等級和裝置。",
+	fb_bug = "Bug",
+	fb_idea = "點子",
+	fb_hard = "太難",
+	fb_easy = "太簡單",
+	fbSend = "送出",
+	fbPlaceholder = "發生了什麼事／怎樣會更好玩？",
+	tFbSent = "謝謝！已送出",
+	tFbWait = "請等一分鐘再送",
+	tDropLock = "鎖定",
 	btnUpgrades = "升級",
 	btnStore = "商店",
 	close = "關閉",

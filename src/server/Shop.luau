@@ -72,6 +72,80 @@ local function serverLuck(player: Player)
 	toastAll("tLuck", player.DisplayName)
 end
 
+------------------------------------------------------------------ egg draws
+local rng = Random.new()
+
+local function rollTier(odds: { [number]: number }, minTier: number?): number
+	local total = 0
+	for tier, w in odds do
+		if not minTier or tier >= minTier then
+			total += w
+		end
+	end
+	local r = rng:NextNumber() * total
+	local best = minTier or 1
+	for tier = 1, #Config.Rarities do
+		local w = odds[tier]
+		if w and (not minTier or tier >= minTier) then
+			best = tier
+			r -= w
+			if r <= 0 then
+				return tier
+			end
+		end
+	end
+	return best
+end
+
+local function rollBird(tier: number): { b: string, m: string }
+	local pool = {}
+	for _, k in Config.BreedOrder do
+		local b = Config.Breeds[k]
+		if b.rarity == tier and not b.event then
+			table.insert(pool, k)
+		end
+	end
+	local breed = if #pool > 0 then pool[rng:NextInteger(1, #pool)] else "street"
+	local mut = ""
+	local r = rng:NextNumber() * 100
+	local acc = 0
+	for _, k in { "rainbow", "diamond", "neon", "gold" } do
+		acc += Config.Gacha.mutations[k]
+		if r < acc then
+			mut = k
+			break
+		end
+	end
+	return { b = breed, m = mut }
+end
+
+-- Draw n pigeons, put them somewhere safe and show the reveal screen.
+local function draw(player: Player, which: string): boolean
+	local g = Config.Gacha[which]
+	if not g then
+		return false
+	end
+	local results = {}
+	local n = g.count or 1
+	for i = 1, n do
+		local tier = rollTier(g.odds, if g.guarantee and i == n then g.guarantee else nil)
+		table.insert(results, rollBird(tier))
+	end
+	-- if the 10-pack already rolled a guaranteed-or-better earlier, the last one was still forced: fine
+	for _, rec in results do
+		PS.giveBird(player, rec)
+	end
+	local remote = Net.Remotes:WaitForChild("Gacha") :: RemoteEvent
+	remote:FireClient(player, which, results)
+	for _, rec in results do
+		local b = Config.Breeds[rec.b]
+		if b and b.rarity >= 7 then
+			toastAll("tGachaBig", player.DisplayName, rec)
+		end
+	end
+	return true
+end
+
 -- What each developer product does. Returning false/erroring = not granted (Roblox retries later).
 local GRANT: { [string]: (Player) -> boolean? } = {
 	coinsS = function(p)
@@ -94,9 +168,14 @@ local GRANT: { [string]: (Player) -> boolean? } = {
 		p:SetAttribute("StarterBought", true)
 		return true
 	end,
+	eggRare = function(p)
+		return draw(p, "rare")
+	end,
 	premiumEgg = function(p)
-		PS.giveEgg(p, "premium")
-		return true
+		return draw(p, "premium")
+	end,
+	premiumEgg10 = function(p)
+		return draw(p, "premium10")
 	end,
 	luck = function(p)
 		serverLuck(p)

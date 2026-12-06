@@ -75,6 +75,7 @@ function QuestService.track(player: Player, stat: string, n: number)
 			if step.egg then
 				PS.giveEgg(player, step.egg)
 			end
+			PS.onboarding(player, s.tut + 1, "Tutorial_" .. step.stat)
 			s.tut += 1
 			s.tutP = 0
 			if not Config.Tutorial[s.tut] then

@@ -88,7 +88,28 @@ local function build(kind: string, override: any?): (Model, number)
 	root.Transparency = 1
 	root.CanQuery = false
 	m.PrimaryPart = root
-	if kind == "rat" then
+	if kind == "human" then
+		-- building staff: a chunky cartoon person (shirt, pants, hat colours from def.outfit)
+		local o = def.outfit or { Color3.fromRGB(200, 200, 200), Color3.fromRGB(60, 60, 70), Color3.fromRGB(80, 80, 90) }
+		local skin = Color3.fromRGB(234, 192, 160)
+		for _, sx in { -0.75, 0.75 } do
+			P(m, Vector3.new(1.3, 3.2, 1.3), CFrame.new(sx, 1.6, 0), o[2], M.Fabric)
+			P(m, Vector3.new(1.1, 3, 1.1), CFrame.new(sx * 2.4, 5.1, 0), o[1], M.Fabric)
+			P(m, Vector3.new(0.9, 0.9, 0.9), CFrame.new(sx * 2.4, 3.3, 0), skin, M.SmoothPlastic, "sphere")
+		end
+		P(m, Vector3.new(3.4, 3.6, 2), CFrame.new(0, 5, 0), o[1], M.Fabric)
+		P(m, Vector3.new(2.2, 2.2, 2.2), CFrame.new(0, 7.9, 0), skin, M.SmoothPlastic, "sphere")
+		for _, ex in { -0.45, 0.45 } do
+			P(m, Vector3.new(0.3, 0.4, 0.2), CFrame.new(ex, 8.1, -1.05), Color3.fromRGB(20, 20, 20), M.SmoothPlastic, "sphere")
+		end
+		P(m, Vector3.new(1.2, 0.25, 0.2), CFrame.new(0, 7.4, -1.05) * CFrame.Angles(0, 0, 0.15), Color3.fromRGB(120, 40, 40), M.SmoothPlastic)
+		P(m, Vector3.new(2.4, 0.8, 2.4), CFrame.new(0, 9.1, 0), o[3], M.SmoothPlastic)
+		P(m, Vector3.new(2.6, 0.25, 1.4), CFrame.new(0, 8.75, -1.4), o[3], M.SmoothPlastic)
+		if def.scale and def.scale ~= 1 then
+			m:ScaleTo(def.scale)
+		end
+		return m, 0
+	elseif kind == "rat" then
 		local g = Color3.fromRGB(128, 122, 126)
 		P(m, Vector3.new(2.2, 1.6, 3.4), CFrame.new(0, 0.9, 0), g, M.Fabric, "sphere")
 		P(m, Vector3.new(1.3, 1.2, 1.6), CFrame.new(0, 1.2, -1.9), g, M.Fabric, "sphere")
@@ -253,11 +274,11 @@ local function addWild(kind: string, home: Vector3, override: any?): Wild
 		dmg = {},
 		fill = nil,
 		lift = lift,
-		boss = override ~= nil,
+		boss = override ~= nil and not override.npc,
 		onDefeat = nil,
 		restUntil = 0,
 	}
-	w.fill = hpBar(m, kind, if def.flies then 4 * (def.scale or 1) else 8 * (def.scale or 1))
+	w.fill = hpBar(m, def.key or kind, if def.flies then 4 * (def.scale or 1) else 8 * (def.scale or 1))
 	m:PivotTo(CFrame.new(w.pos))
 	m.Parent = wildFolder
 	table.insert(wilds, w)
@@ -432,11 +453,18 @@ local function stepWild(w: Wild, dt: number, roots: { [Player]: BasePart })
 			w.target = nil
 		end
 	end
+	local zone = def.zone
+	local function inZone(pos: Vector3): boolean
+		return zone == nil or (math.abs(pos.X - zone.c.X) < zone.h and math.abs(pos.Z - zone.c.Z) < zone.h and pos.Y < zone.c.Y + zone.top)
+	end
+	if w.target and roots[w.target] and not inZone(roots[w.target].Position) then
+		w.target = nil
+	end
 	if not w.target then
 		local best = aggro
 		for p, r in roots do
 			local d = (r.Position - w.pos).Magnitude
-			local reachable = def.flies or math.abs(r.Position.Y - w.home.Y) < 10
+			local reachable = (def.flies or math.abs(r.Position.Y - w.home.Y) < 10) and inZone(r.Position)
 			if d < best and reachable then
 				best = d
 				w.target = p
@@ -457,7 +485,7 @@ local function stepWild(w: Wild, dt: number, roots: { [Player]: BasePart })
 			w.atkAt = now + def.cd
 			local dir = Vector3.new(tr.Position.X - w.pos.X, 0, tr.Position.Z - w.pos.Z)
 			PS.hit(w.target, if w.boss then "boss" else "creature", if dir.Magnitude > 0.1 then dir.Unit else nil)
-			Net.say(SOUND[def.key] or "!", w.pos + Vector3.new(0, 5, 0), Color3.fromRGB(255, 120, 90))
+			Net.say(def.shout or SOUND[def.key] or "!", w.pos + Vector3.new(0, 5, 0), Color3.fromRGB(255, 120, 90))
 			if def.flies then
 				-- flyers wear themselves out: they drop low and pant for a few seconds
 				w.restUntil = now + Config.Combat.RestTime + (if w.boss then 1 else 0)
@@ -609,6 +637,33 @@ function Creatures.ranking(w: any): { { p: Player, d: number } }
 		return a.d > b.d
 	end)
 	return out
+end
+
+-- Hostile building staff: they only chase pigeons inside their building (zone).
+local SHOUTS = { chef = "OUT OF MY KITCHEN!", janitor = "SHOO!", cop = "FREEZE!", guard = "INTRUDER!", keeper = "NO TOUCHING!", lifter = "HUP!", scientist = "SPECIMEN!", librarian = "SHHHH!", usher = "NO TICKET!", subrat = "SQUEAK!" }
+function Creatures.spawnStaff(key: string, home: Vector3, zoneCenter: Vector3, half: number, top: number): any
+	local st = Config.Staff[key]
+	if not st then
+		return nil
+	end
+	local def = {
+		key = key,
+		base = st.base or "human",
+		hp = st.hp,
+		speed = st.speed,
+		range = st.range,
+		cd = st.cd,
+		reward = st.reward,
+		outfit = st.outfit,
+		scale = st.scale,
+		flies = false,
+		npc = true,
+		aggro = 34,
+		leash = 40,
+		shout = SHOUTS[key],
+		zone = { c = zoneCenter, h = half, top = top },
+	}
+	return addWild(def.base, home, def)
 end
 
 function Creatures.remove(w: any)

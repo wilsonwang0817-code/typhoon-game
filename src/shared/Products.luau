@@ -30,7 +30,10 @@ local Products: { Item } = {
 	-- one-time-offer bundle
 	{ key = "starter", kind = "product", id = 0, robux = 99, tab = "featured", featured = true },
 	-- boosts (consumable)
-	{ key = "premiumEgg", kind = "product", id = 0, robux = 99, tab = "boosts", featured = true, random = true },
+	-- egg draws: hatch on the spot with a reveal screen (odds shown in the store)
+	{ key = "eggRare", kind = "product", id = 0, robux = 49, tab = "eggs", random = true },
+	{ key = "premiumEgg", kind = "product", id = 0, robux = 99, tab = "eggs", featured = true, random = true },
+	{ key = "premiumEgg10", kind = "product", id = 0, robux = 899, tab = "eggs", random = true },
 	{ key = "luck", kind = "product", id = 0, robux = 49, tab = "boosts", random = true },
 	{ key = "instantHatch", kind = "product", id = 0, robux = 39, tab = "boosts" },
 	{ key = "lockRepair", kind = "product", id = 0, robux = 25, tab = "boosts" },

@@ -299,6 +299,10 @@ function HUD.start(Flight, Interact, audio)
 	bTal.LayoutOrder = 8
 	local bReb = button(menu, Config.T("btnRebirth"), Color3.fromRGB(255, 160, 230), 150)
 	bReb.LayoutOrder = 9
+	local bHelp = button(menu, Config.T("btnHelp"), Color3.fromRGB(200, 230, 255), 150)
+	bHelp.LayoutOrder = 10
+	local bFb = button(menu, Config.T("btnFeedback"), PAPER, 150)
+	bFb.LayoutOrder = 11
 
 	-- objective arrow (home when carrying, cage during a raid)
 	local arrow = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(80, 70), Visible = false }, gui)
@@ -518,13 +522,13 @@ function HUD.start(Flight, Interact, audio)
 		openModal(Config.T("storeTitle"), nil, function(area)
 			local tabs = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 0, ZIndex = 22 }, area)
 			hlist(tabs, 6)
-			for i, tk in { "featured", "passes", "boosts", "coins" } do
+			for i, tk in { "featured", "eggs", "passes", "boosts", "coins" } do
 				local tb = new("TextButton", {
 					Text = Config.T("tab_" .. tk),
 					Font = Enum.Font.GothamBold,
 					TextSize = 15,
 					TextColor3 = INK,
-					Size = UDim2.fromOffset(110, 36),
+					Size = UDim2.fromOffset(96, 36),
 					BackgroundColor3 = if tk == storeTab then TAXI else Color3.fromRGB(235, 238, 242),
 					LayoutOrder = i,
 					ZIndex = 23,
@@ -542,7 +546,12 @@ function HUD.start(Flight, Interact, audio)
 				if it.random then
 					title ..= "  [" .. Config.T("oddsTag") .. "]"
 				end
-				local r, b = row(sf, i, title, Config.T("store_" .. it.key .. "_d"))
+				local desc = Config.T("store_" .. it.key .. "_d")
+				local gk = if it.key == "eggRare" then "rare" elseif it.key == "premiumEgg" then "premium" elseif it.key == "premiumEgg10" then "premium10" else nil
+				if gk then
+					desc ..= "\n" .. Config.T("oddsTag") .. ": " .. Config.GachaOddsText(gk)
+				end
+				local r, b = row(sf, i, title, desc)
 				if it.key == "starter" then
 					r.BackgroundColor3 = Color3.fromRGB(255, 240, 200)
 				end
@@ -554,6 +563,140 @@ function HUD.start(Flight, Interact, audio)
 		end, refresh)
 		refresh()
 	end
+
+	-- egg draw reveal: the egg wobbles, cracks, then the pigeon(s) appear with rarity colours + odds
+	local gachaRemote = Remotes:WaitForChild("Gacha") :: RemoteEvent
+	gachaRemote.OnClientEvent:Connect(function(which: string, results: { { b: string, m: string } })
+		local best = 1
+		for _, rec in results do
+			local b = Config.Breeds[rec.b]
+			best = math.max(best, b and b.rarity or 1)
+		end
+		local rc = Config.Rarities[best].color
+		openModal(Config.T("gachaTitle"), Config.GachaOddsText(which), function(area)
+			local stage = new("Frame", { Size = UDim2.new(1, 0, 0, 230), BackgroundColor3 = rc:Lerp(Color3.new(0, 0, 0), 0.65), LayoutOrder = 1, ZIndex = 22 }, area)
+			corner(stage, 12)
+			local egg = text(stage, { Text = "🥚", TextSize = 110, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 24 })
+			if Audio then
+				Audio.play("coin", nil, 0.7)
+			end
+			task.spawn(function()
+				-- wobble harder and harder, then crack
+				for i = 1, 14 do
+					egg.Rotation = (if i % 2 == 0 then 1 else -1) * (6 + i * 2)
+					egg.TextSize = 110 + i * 2
+					task.wait(0.09)
+				end
+				egg.Visible = false
+				if Audio then
+					Audio.play(if best >= 7 then "win" else "coin", nil, 1)
+				end
+				local grid = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 23 }, stage)
+				local n = #results
+				local cell = if n > 1 then 104 else 200
+				new("UIGridLayout", { CellSize = UDim2.fromOffset(cell, if n > 1 then 104 else 220), CellPadding = UDim2.fromOffset(4, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+				for i, rec in results do
+					local b = Config.Breeds[rec.b]
+					local rar = Config.Rarities[b and b.rarity or 1]
+					local c = new("Frame", { BackgroundColor3 = rar.color:Lerp(PAPER, 0.5), LayoutOrder = i, ZIndex = 24 }, grid)
+					corner(c, 10)
+					vlist(c, 0, Enum.HorizontalAlignment.Center)
+					pigeonView(c, rec, true, { Size = UDim2.new(1, 0, 0.7, 0), LayoutOrder = 0, ZIndex = 25 })
+					text(c, { Text = Config.Name(rec), TextSize = if n > 1 then 11 else 16, TextXAlignment = Enum.TextXAlignment.Center, LayoutOrder = 1, ZIndex = 25 }, UDim.new(1, 0))
+					text(c, { Text = Config.T("r_" .. rar.key), Font = Enum.Font.GothamBold, TextSize = if n > 1 then 11 else 15, TextColor3 = rar.color:Lerp(INK, 0.3), TextXAlignment = Enum.TextXAlignment.Center, LayoutOrder = 2, ZIndex = 25 }, UDim.new(1, 0))
+					if n > 1 then
+						task.wait(0.12)
+					end
+				end
+			end)
+			local again = button(area, Config.T("gachaAgain"), Color3.fromRGB(140, 230, 150), 220)
+			again.LayoutOrder = 2
+			again.ZIndex = 23
+			again.Activated:Connect(function()
+				buy(if which == "rare" then "eggRare" elseif which == "premium10" then "premiumEgg10" else "premiumEgg")
+			end)
+		end, nil)
+	end)
+
+	-- feedback: type + one line, sent with context (level, coins, device) to the developer
+	local function openFeedback()
+		local kind = "bug"
+		local kindButtons: { [string]: TextButton } = {}
+		openModal(Config.T("fbTitle"), Config.T("fbBody"), function(area)
+			local row1 = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44), LayoutOrder = 1, ZIndex = 22 }, area)
+			hlist(row1, 6)
+			for i, k in { "bug", "idea", "hard", "easy" } do
+				local b = new("TextButton", { Text = Config.T("fb_" .. k), Font = Enum.Font.GothamBold, TextSize = 15, TextColor3 = INK, Size = UDim2.fromOffset(118, 40), BackgroundColor3 = if k == kind then TAXI else Color3.fromRGB(235, 238, 242), LayoutOrder = i, ZIndex = 23 }, row1)
+				corner(b, 8)
+				kindButtons[k] = b
+				b.Activated:Connect(function()
+					kind = k
+					for kk, bb in kindButtons do
+						bb.BackgroundColor3 = if kk == kind then TAXI else Color3.fromRGB(235, 238, 242)
+					end
+				end)
+			end
+			local box = new("TextBox", {
+				Text = "",
+				PlaceholderText = Config.T("fbPlaceholder"),
+				Font = Enum.Font.Gotham,
+				TextSize = 16,
+				TextColor3 = INK,
+				TextWrapped = true,
+				ClearTextOnFocus = false,
+				MultiLine = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextYAlignment = Enum.TextYAlignment.Top,
+				Size = UDim2.new(1, 0, 0, 110),
+				BackgroundColor3 = Color3.fromRGB(246, 248, 250),
+				LayoutOrder = 2,
+				ZIndex = 23,
+			}, area)
+			corner(box, 8)
+			padding(box, 10, 8)
+			local send = button(area, Config.T("fbSend"), Color3.fromRGB(140, 230, 150), 200)
+			send.LayoutOrder = 3
+			send.ZIndex = 23
+			send.Activated:Connect(function()
+				local msg = string.sub(box.Text, 1, Config.FeedbackMax)
+				if #msg < 3 then
+					return
+				end
+				local device = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "mobile" elseif UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled then "console" else "pc"
+				local remote = Remotes:WaitForChild("Feedback") :: RemoteEvent
+				remote:FireServer(kind, msg, device)
+				closeModal()
+			end)
+		end, nil)
+	end
+	bFb.Activated:Connect(openFeedback)
+
+	-- controls help (also opened from the welcome screen)
+	local function openHelp()
+		local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		openModal(Config.T("helpTitle"), nil, function(area)
+			local sf = scroller(area, 360)
+			sf.LayoutOrder = 1
+			vlist(sf, 6)
+			local lines = if touch then Config.HelpTouch else Config.HelpKeys
+			for i, l in lines do
+				local r = new("Frame", { BackgroundColor3 = if i % 2 == 0 then Color3.fromRGB(246, 248, 250) else PAPER, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = i, ZIndex = 23 }, sf)
+				corner(r, 8)
+				padding(r, 10, 6)
+				hlist(r, 10)
+				local key = text(r, { Text = Config.T(l[1]), Font = Enum.Font.GothamBold, TextSize = 15, TextColor3 = Color3.fromRGB(40, 110, 190), LayoutOrder = 1, ZIndex = 24 }, UDim.new(0, 130))
+				key.TextXAlignment = Enum.TextXAlignment.Left
+				text(r, { Text = Config.T(l[2]), Font = Enum.Font.Gotham, TextSize = 15, LayoutOrder = 2, ZIndex = 24 }, UDim.new(0, 380))
+			end
+			local tipsTitle = text(sf, { Text = Config.T("helpTips"), Font = Enum.Font.FredokaOne, TextSize = 20, LayoutOrder = 100, ZIndex = 23 })
+			local _ = tipsTitle
+			for i, k in { "tip1", "tip2", "tip3", "tip4", "tip5", "tip6" } do
+				text(sf, { Text = "• " .. Config.T(k), Font = Enum.Font.Gotham, TextSize = 14, TextColor3 = MUTE, LayoutOrder = 100 + i, ZIndex = 23 }, UDim.new(1, -8))
+			end
+		end, nil)
+	end
+	bHelp.Activated:Connect(openHelp)
+	HUD.openHelp = openHelp
 
 	-- contextual offers: a small card that can be dismissed (each kind at most every 10 minutes)
 	local offerCard = card(gui, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -120), Visible = false, BackgroundColor3 = Color3.fromRGB(255, 246, 214) })
@@ -1010,14 +1153,32 @@ function HUD.start(Flight, Interact, audio)
 	end)
 
 
-	openModal(Config.T("welcomeTitle"), Config.T("welcomeBody") .. "\n\n" .. (if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then Config.T("touchHint") else Config.T("welcomeKeys")), nil, nil)
+	openModal(Config.T("welcomeTitle"), Config.T("welcomeBody"), function(area)
+		local hb = button(area, Config.T("helpOpen"), Color3.fromRGB(200, 230, 255), 260)
+		hb.LayoutOrder = 1
+		hb.ZIndex = 23
+		hb.Activated:Connect(function()
+			if HUD.openHelp then
+				HUD.openHelp()
+			end
+		end)
+	end, nil)
 
 	-- touch controls: joystick on the left, action buttons on the right
 	local touchUI = UserInputService.TouchEnabled
 	local dartBtn: TextButton? = nil
+	local grabBtn: TextButton? = nil
 	local gustBtn: TextButton? = nil
 	if touchUI then
-		menu.Position = UDim2.new(0, 12, 0.36, 0)
+		menu.Position = UDim2.new(0, 12, 0.3, 50)
+		-- phones: the long menu folds behind one button so the screen stays clear
+		menu.Visible = false
+		local mt = button(gui, "☰ " .. Config.T("menu"), PAPER, 120)
+		mt.Position = UDim2.new(0, 12, 0.3, 0)
+		addScale(mt)
+		mt.Activated:Connect(function()
+			menu.Visible = not menu.Visible
+		end)
 		toast.AnchorPoint = Vector2.new(0.5, 0.5)
 		toast.Position = UDim2.new(0.5, 0, 0.6, 0)
 		local pad = new("Frame", { Size = UDim2.fromOffset(170, 170), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -24), BackgroundColor3 = PAPER, BackgroundTransparency = 0.5 }, gui)
@@ -1056,18 +1217,20 @@ function HUD.start(Flight, Interact, audio)
 			end
 		end)
 
-		local cluster = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromOffset(300, 230) }, gui)
+		local CW, CH = 340, 270
+		local cluster = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(CW, CH) }, gui)
 		addScale(cluster)
+		-- bigger buttons, the ones used while flying (flap, drop, dive) closest to the right thumb
 		-- name, label key, x, y, size, colour
 		local layout = {
-			{ "flap", "btnFlap", 300 - 110, 230 - 110, 104, TAXI },
-			{ "dive", "btnDive", 300 - 110, 230 - 178, 62, Color3.fromRGB(150, 205, 255) },
-			{ "peck", "btnPeck", 300 - 186, 230 - 92, 70, Color3.fromRGB(255, 170, 120) },
-			{ "dart", "btnDart", 300 - 250, 230 - 150, 62, Color3.fromRGB(200, 230, 255) },
-			{ "gust", "btnGust", 300 - 186, 230 - 170, 62, Color3.fromRGB(190, 240, 210) },
-			{ "drop", "btnDrop", 300 - 260, 230 - 74, 56, PAPER },
-			{ "grab", "btnInteract", 300 - 250, 230 - 222, 56, Color3.fromRGB(140, 230, 150) },
-			{ "coo", "btnCoo", 300 - 120, 230 - 230, 50, PAPER },
+			{ "flap", "btnFlap", CW - 122, CH - 122, 118, TAXI },
+			{ "drop", "btnDrop", CW - 212, CH - 84, 80, Color3.fromRGB(255, 250, 235) },
+			{ "dive", "btnDive", CW - 108, CH - 200, 72, Color3.fromRGB(150, 205, 255) },
+			{ "peck", "btnPeck", CW - 214, CH - 176, 80, Color3.fromRGB(255, 170, 120) },
+			{ "dart", "btnDart", CW - 300, CH - 132, 72, Color3.fromRGB(200, 230, 255) },
+			{ "gust", "btnGust", CW - 300, CH - 214, 66, Color3.fromRGB(190, 240, 210) },
+			{ "grab", "btnInteract", CW - 200, CH - 270, 78, Color3.fromRGB(140, 230, 150) },
+			{ "coo", "btnCoo", CW - 60, CH - 262, 48, PAPER },
 		}
 		for _, l in layout do
 			local b = new("TextButton", {
@@ -1096,6 +1259,9 @@ function HUD.start(Flight, Interact, audio)
 					Flight.action(name, false)
 				end
 			end)
+			if name == "grab" then
+				grabBtn = b
+			end
 			if name == "dart" then
 				dartBtn = b
 			elseif name == "gust" then
@@ -1108,6 +1274,14 @@ function HUD.start(Flight, Interact, audio)
 	RunService.RenderStepped:Connect(function(dt)
 		local s = Flight.state
 		Interact.update(s.ready and s.pos or nil)
+		-- the touch "Grab" button lights up and pulses only when there is something to use
+		if grabBtn then
+			local on = Interact.hasTarget()
+			grabBtn.BackgroundTransparency = if on then 0 else 0.65
+			grabBtn.TextTransparency = if on then 0 else 0.5
+			local pulse = if on then 1 + 0.06 * math.sin(os.clock() * 8) else 1
+			grabBtn.Size = UDim2.fromOffset(78 * pulse, 78 * pulse)
+		end
 		staFill.Size = UDim2.fromScale(math.clamp(s.sta / 100, 0, 1), 1)
 		acc += dt
 		if acc < 0.1 then

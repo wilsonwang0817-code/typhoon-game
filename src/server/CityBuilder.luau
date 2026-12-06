@@ -5,6 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Layout = require(Shared:WaitForChild("Layout"))
 local PigeonModel = require(Shared:WaitForChild("PigeonModel"))
+local Config = require(Shared:WaitForChild("Config"))
+local BuildingShells = require(script.Parent:WaitForChild("BuildingShells"))
 
 local CityBuilder = {}
 
@@ -316,6 +318,9 @@ function CityBuilder.build(): Folder
 	local coops = Instance.new("Folder")
 	coops.Name = "Coops"
 	coops.Parent = city
+	local shops = Instance.new("Folder")
+	shops.Name = "Buildings"
+	shops.Parent = city
 	for _, bx in Layout.BL do
 		for _, bz in Layout.BL do
 			local walk = P(blocks, Vector3.new(Layout.BLOCK, Layout.CURB, Layout.BLOCK), CFrame.new(bx, Layout.CURB / 2, bz), Color3.fromRGB(200, 196, 186), M.Concrete)
@@ -347,6 +352,16 @@ function CityBuilder.build(): Folder
 							continue
 						end
 						local h = rng:NextNumber(28, 120) * (0.55 + centre * 0.7)
+						local shop = nil
+						for _, b in Config.Buildings do
+							if math.abs(b.pos.X - (bx + ox)) < 1 and math.abs(b.pos.Z - (bz + oz)) < 1 then
+								shop = b
+							end
+						end
+						if shop then
+							BuildingShells.build(shops, shop, ox > 0 and 1 or -1, oz > 0 and 1 or -1, math.max(8, h - 20))
+							continue
+						end
 						building(blocks, bx + ox, bz + oz, 44, 44, math.max(24, h), rng:NextInteger(1, 5), ox > 0 and 1 or -1, oz > 0 and 1 or -1)
 					end
 				end

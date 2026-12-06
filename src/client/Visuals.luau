@@ -559,6 +559,42 @@ function Visuals.start(Flight)
 			end
 		end)
 	end
+	-- floating names over the enterable buildings (in the player's language)
+	task.spawn(function()
+		local city = workspace:WaitForChild("City", 20)
+		local shops = city and city:WaitForChild("Buildings", 20)
+		if not shops then
+			return
+		end
+		for _, m in shops:GetChildren() do
+			local key = m:GetAttribute("Shop")
+			local c = m:GetAttribute("Center")
+			if typeof(key) == "string" and typeof(c) == "Vector3" then
+				local anchor = Instance.new("Part")
+				anchor.Anchored = true
+				anchor.CanCollide = false
+				anchor.CanQuery = false
+				anchor.Transparency = 1
+				anchor.Size = Vector3.one
+				anchor.CFrame = CFrame.new(c + Vector3.new(0, Config.BuildingSize.Y + 6, 0))
+				anchor.Parent = workspace:FindFirstChild("LocalFX") or workspace
+				local g = Instance.new("BillboardGui")
+				g.Size = UDim2.fromOffset(220, 40)
+				g.MaxDistance = 260
+				g.LightInfluence = 0
+				local l = Instance.new("TextLabel")
+				l.Size = UDim2.fromScale(1, 1)
+				l.BackgroundTransparency = 1
+				l.Font = Enum.Font.FredokaOne
+				l.TextScaled = true
+				l.TextColor3 = Color3.fromRGB(255, 255, 255)
+				l.TextStrokeTransparency = 0.2
+				l.Text = "🚪 " .. Config.T("bld_" .. key)
+				l.Parent = g
+				g.Parent = anchor
+			end
+		end
+	end)
 	player:GetAttributeChangedSignal("Plot"):Connect(markHome)
 	task.spawn(markHome)
 
