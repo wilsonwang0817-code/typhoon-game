@@ -592,6 +592,43 @@ function Visuals.start(Flight)
 					elseif not on and tag then
 						tag:Destroy()
 					end
+					-- THIEF tag for anyone carrying stolen pigeons / eggs
+					local ttag = r:FindFirstChild("ThiefTag")
+					local thief = (tonumber(p:GetAttribute("StolenCount")) or 0) > 0
+					if thief and not ttag then
+						local g = Instance.new("BillboardGui")
+						g.Name = "ThiefTag"
+						g.Size = UDim2.fromOffset(120, 36)
+						g.StudsOffset = Vector3.new(0, 4.8, 0)
+						g.AlwaysOnTop = true
+						g.MaxDistance = 300
+						local l = Instance.new("TextLabel")
+						l.Size = UDim2.fromScale(1, 1)
+						l.BackgroundTransparency = 1
+						l.Font = Enum.Font.FredokaOne
+						l.TextScaled = true
+						l.TextColor3 = Color3.fromRGB(255, 70, 60)
+						l.TextStrokeTransparency = 0
+						l.Text = Config.T("thief")
+						l.Parent = g
+						g.Parent = r
+					elseif not thief and ttag then
+						ttag:Destroy()
+					end
+					-- your revenge target glows red
+					local revenge = player:GetAttribute("RevengeId") == p.UserId and (tonumber(player:GetAttribute("RevengeUntil")) or 0) > workspace:GetServerTimeNow()
+					local hl = ch:FindFirstChild("RevengeHL")
+					if revenge and not hl then
+						local h = Instance.new("Highlight")
+						h.Name = "RevengeHL"
+						h.FillColor = Color3.fromRGB(255, 40, 40)
+						h.OutlineColor = Color3.fromRGB(255, 80, 80)
+						h.FillTransparency = 0.5
+						h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+						h.Parent = ch
+					elseif not revenge and hl then
+						hl:Destroy()
+					end
 				end
 			end
 		end

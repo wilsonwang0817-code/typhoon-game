@@ -322,7 +322,7 @@ local function step(dt: number)
 	local ctrl = st.stun > 0 and 0.35 or 1
 	local wingsLv = attr("Tal_wings")
 	local cost = F.FlapCost * (1 - 0.1 * attr("Up_wing")) * (1 - 0.04 * wingsLv)
-	local slow = F.CarrySlow ^ attr("CarryCount")
+	local slow = F.CarrySlow ^ attr("CarryCount") * Config.PvP.stolenSlow ^ attr("StolenCount")
 	local tal = Config.Talent("wings")
 	local bonus = 6 * attr("Up_speed") + (if tal then tal.per else 0) * wingsLv
 	Flight.drafting = st.mode == "air" and inWake(st.pos)

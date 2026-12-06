@@ -1165,8 +1165,15 @@ function HUD.start(Flight, Interact, audio)
 
 		-- arrow
 		local tgt: Vector3? = nil
+		local revId = player:GetAttribute("RevengeId")
+		local revPlayer = if num("RevengeUntil") > t and typeof(revId) == "number" then Players:GetPlayerByUserId(revId) else nil
+		local revRoot = revPlayer and revPlayer.Character and revPlayer.Character.PrimaryPart
+		arrowGlyph.TextColor3 = TAXI
 		if (num("CarryCount") > 0 or num("VaultAlertUntil") > t) and typeof(plot) == "number" then
 			tgt = Layout.plotSpawn(plot)
+		elseif revRoot then
+			tgt = revRoot.Position
+			arrowGlyph.TextColor3 = Color3.fromRGB(255, 60, 60)
 		elseif rs == "active" or rs == "warning" then
 			tgt = Layout.CAGE
 		elseif tutStep > 0 and s.ready and (player:GetAttribute("TutStat") == "eat" or player:GetAttribute("TutStat") == "recruit" or player:GetAttribute("TutStat") == "defeat") then

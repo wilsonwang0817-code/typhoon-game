@@ -70,8 +70,10 @@ local function pickTarget(owner: Player, from: Vector3, dir: Vector3): (() -> Ve
 		local r = PS.getRoot(p)
 		if r then
 			local d = r.Position - from
-			if d.Magnitude < C.DartRange then
-				local score = dir:Dot(d.Unit)
+			if d.Magnitude < C.DartRange * 1.3 then
+				-- players are easier to lock than creatures; your revenge target easiest of all
+				local revenge = owner:GetAttribute("RevengeId") == p.UserId
+				local score = dir:Dot(d.Unit) + 0.15 + (if revenge then 0.5 else 0)
 				if score > bestScore then
 					bestScore = score
 					best = function()
@@ -136,7 +138,7 @@ local function stepDarts(dt: number)
 		if not done then
 			for _, p in hostilePlayers(d.owner) do
 				local r = PS.getRoot(p)
-				if r and (r.Position - pos).Magnitude < 3.5 then
+				if r and (r.Position - pos).Magnitude < Config.PvP.dartRadius then
 					PS.hit(p, "dart", Vector3.new(d.vel.X, 0, d.vel.Z).Unit, d.owner)
 					Net.say("THWIP!", r.Position + Vector3.new(0, 3.5, 0), Color3.fromRGB(200, 230, 255))
 					done = true
@@ -192,7 +194,7 @@ local function stepDives()
 				if not hit then
 					for _, other in hostilePlayers(p) do
 						local orr = PS.getRoot(other)
-						if orr and (orr.Position - r.Position).Magnitude < 5 then
+						if orr and (orr.Position - r.Position).Magnitude < Config.PvP.diveRadius then
 							PS.hit(other, "dive", Vector3.new(v.X, 0, v.Z).Unit, p)
 							hit = true
 							break

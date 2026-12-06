@@ -390,6 +390,9 @@ end
 -- Competition. Boss damage ranking: #1 (MVP) gets a guaranteed top-rarity egg straight to their feet,
 -- top 3 get bonus coins. The richest coop owner wears the Bounty crown: anyone may hit them, and
 -- whoever knocks them out claims the bounty. Flying in someone's wake is faster (chase / race).
+-- PvP tuning: player hitboxes are bigger than creature ones, revenge lasts 2 minutes,
+-- each stolen pigeon / egg you carry slows you down an extra 12%.
+Config.PvP = { revengeSecs = 120, dartRadius = 5.5, diveRadius = 7, peckBonus = 2.5, stolenSlow = 0.88, revengeHoming = 1.6 }
 Config.BossRankBonus = { 1.0, 0.5, 0.25 } -- extra share of the boss reward for ranks 1..3
 Config.Bounty = { min = 500, pct = 0.1, minPlayers = 2, refresh = 20 }
 Config.Draft = { range = 16, cone = 0.8, speed = 1.2, stamina = 12 }
@@ -798,6 +801,8 @@ S.en = {
 	tal_greed = "Greedy",
 	tal_greed_d = "Food is worth 5% more",
 	myCoop = "YOUR COOP",
+	thief = "THIEF!",
+	tRevenge = "REVENGE on %s for 2 min: follow the red arrow, you can hit them anywhere and your darts lock on",
 	talCapNote = "Power, Tough and Quick stop at Lv 10 (fair fights). Wings and Greedy go +1 higher per rebirth, up to Lv 20.",
 	tLevelUp = "Level up! Lv %d · +1 talent point",
 	draft = "DRAFTING!",
@@ -1160,6 +1165,8 @@ S.zh = {
 	tal_greed = "貪吃",
 	tal_greed_d = "食物價值 +5%",
 	myCoop = "你的鴿舍",
+	thief = "小偷！",
+	tRevenge = "向 %s 復仇 2 分鐘：跟著紅色箭頭，在哪都能打他，羽毛鏢會自動鎖定",
 	talCapNote = "力量、韌性、敏捷最高 10 級（保持 PVP 公平）。翅膀、貪吃每重生一次上限 +1，最高 20 級。",
 	tLevelUp = "升級！Lv %d · +1 天賦點",
 	draft = "跟飛加速！",

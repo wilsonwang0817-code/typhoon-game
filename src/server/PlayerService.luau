@@ -420,6 +420,28 @@ end
 local function updateCarryAttr(player: Player)
 	local s = state[player]
 	player:SetAttribute("CarryCount", s and #s.carry or 0)
+	-- stolen cargo makes you slower and marks you as a THIEF for everyone
+	local stolen = 0
+	if s then
+		for _, c in s.carry do
+			if c.origin then
+				stolen += 1
+			end
+		end
+	end
+	player:SetAttribute("StolenCount", stolen)
+end
+
+-- After you're robbed, the thief is your revenge target for a while: an arrow points at them,
+-- you can hit them anywhere and your darts lock onto them.
+function PlayerService.markRevenge(victim: Player, thief: Player)
+	victim:SetAttribute("RevengeId", thief.UserId)
+	victim:SetAttribute("RevengeUntil", now() + Config.PvP.revengeSecs)
+	task.delay(2.5, function()
+		if victim.Parent then
+			Net.toast(victim, "tRevenge", thief.DisplayName)
+		end
+	end)
 end
 
 function PlayerService.canCarry(player: Player): boolean
@@ -580,6 +602,9 @@ function PlayerService.canHit(attacker: Player, other: Player): boolean
 	if attrN(other, "CarryCount", 0) > 0 or attrN(other, "GrabUntil", 0) > now() or other:GetAttribute("Bounty") then
 		return true
 	end
+	if attacker:GetAttribute("RevengeId") == other.UserId and attrN(attacker, "RevengeUntil", 0) > now() then
+		return true
+	end
 	local myPlot = PlayerService.plotOf(attacker)
 	return myPlot ~= nil and inZone(myPlot, r.Position)
 end
@@ -732,6 +757,7 @@ local function onSteal(player: Player, m: Model)
 	Net.toast(player, "tStole", rec)
 	PlayerService.track(player, "steal", 1)
 	Net.toast(owner, "tStolenFrom", player.DisplayName, rec)
+	PlayerService.markRevenge(owner, player)
 	PlayerService.say(player, "YOINK!", Color3.fromRGB(255, 107, 61))
 end
 
@@ -1409,7 +1435,7 @@ function PlayerService.start(services: any)
 			local r = if other ~= player then PlayerService.getRoot(other) else nil
 			if r then
 				local d = r.Position - pos
-				if d.Magnitude < Config.PeckRange and (d.Magnitude < 3 or fwd:Dot(d.Unit) > 0.2) then
+				if d.Magnitude < Config.PeckRange + Config.PvP.peckBonus and (d.Magnitude < 4 or fwd:Dot(d.Unit) > 0) then
 					if PlayerService.canHit(player, other) then
 						PlayerService.hit(other, "peck", fwd, player)
 						Net.say("PECK!", r.Position + Vector3.new(0, 3.5, 0), Color3.fromRGB(255, 160, 90))

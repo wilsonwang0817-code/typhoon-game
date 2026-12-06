@@ -153,6 +153,7 @@ function VaultService.damage(player: Player, pos: Vector3, radius: number, amoun
 			if v.hp <= 0 then
 				v.openUntil = now() + V.openTime
 				Net.toast(owner, "tVaultOpen", player.DisplayName)
+				PS.markRevenge(owner, player)
 				owner:SetAttribute("VaultAlertUntil", now() + V.openTime + 5)
 				Net.toast(player, "tVaultBroke")
 				Net.say("CRACK!", v.lock.Position + Vector3.new(0, 3, 0), Color3.fromRGB(255, 120, 60))
@@ -207,6 +208,7 @@ function VaultService.interact(player: Player, target: Instance)
 	Net.toast(player, "tEggStole", "c_" .. e.k)
 	PS.track(player, "stealEgg", 1)
 	Net.toast(owner, "tEggStolen", player.DisplayName, "c_" .. e.k)
+	PS.markRevenge(owner, player)
 	PS.say(player, "YOINK!", Color3.fromRGB(255, 107, 61))
 end
 
