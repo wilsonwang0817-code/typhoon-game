@@ -31,12 +31,27 @@ Flight.onInteract = Interact.fire
 Flight.onInteractUp = Interact.release
 Flight.audio = Audio
 Visuals.audio = Audio
-Audio.start()
-Events.start(Audio)
-Interact.start()
-Visuals.start(Flight)
-HUD.start(Flight, Interact, Audio)
-Flight.start()
+-- controls first, then everything else; each part is protected so one broken screen can't
+-- take the flying controls down with it
+local function boot(name: string, fn: () -> ())
+	local ok, err = xpcall(fn, debug.traceback)
+	if not ok then
+		warn("[PigeonEmpire] client " .. name .. " FAILED:\n" .. tostring(err))
+	end
+end
+boot("Flight", Flight.start)
+boot("Audio", Audio.start)
+boot("Events", function()
+	Events.start(Audio)
+end)
+boot("Interact", Interact.start)
+boot("Visuals", function()
+	Visuals.start(Flight)
+end)
+boot("HUD", function()
+	HUD.start(Flight, Interact, Audio)
+end)
+print("[PigeonEmpire] client ready")
 
 -- The pigeon is a custom character, so the default reset button would break it.
 task.spawn(function()
