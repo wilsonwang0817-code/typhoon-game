@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local PigeonModel = require(Shared:WaitForChild("PigeonModel"))
+local Layout = require(Shared:WaitForChild("Layout"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -481,6 +482,86 @@ function Visuals.start(Flight)
 			end
 		end
 	end)
+	-- make your own coop easy to find: a gold outline, a sky beacon and a "YOUR COOP" label (local only)
+	local homeFx: { Instance } = {}
+	local function markHome()
+		for _, x in homeFx do
+			x:Destroy()
+		end
+		table.clear(homeFx)
+		local plot = player:GetAttribute("Plot")
+		local city = workspace:WaitForChild("City", 10)
+		local coops = city and city:WaitForChild("Coops", 10)
+		local pm = coops and coops:FindFirstChild("Plot" .. tostring(plot))
+		if typeof(plot) ~= "number" or not pm then
+			return
+		end
+		local c = Layout.PLOTS[plot]
+		local gold = Color3.fromRGB(255, 205, 40)
+		local hl = Instance.new("Highlight")
+		hl.Name = "MyCoopHighlight"
+		hl.Adornee = pm
+		hl.FillTransparency = 0.85
+		hl.FillColor = gold
+		hl.OutlineColor = gold
+		hl.DepthMode = Enum.HighlightDepthMode.Occluded
+		hl.Parent = pm
+		table.insert(homeFx, hl)
+		local beam = Instance.new("Part")
+		beam.Name = "MyCoopBeacon"
+		beam.Anchored = true
+		beam.CanCollide = false
+		beam.CanQuery = false
+		beam.CanTouch = false
+		beam.CastShadow = false
+		beam.Material = Enum.Material.Neon
+		beam.Color = gold
+		beam.Transparency = 0.6
+		beam.Shape = Enum.PartType.Cylinder
+		beam.Size = Vector3.new(400, 3, 3)
+		beam.CFrame = CFrame.new(c.X, Layout.PLOT_TOP + 12 + 200, c.Z) * CFrame.Angles(0, 0, math.pi / 2)
+		beam.Parent = workspace:FindFirstChild("LocalFX") or workspace
+		table.insert(homeFx, beam)
+		local anchor = Instance.new("Part")
+		anchor.Name = "MyCoopLabel"
+		anchor.Anchored = true
+		anchor.CanCollide = false
+		anchor.CanQuery = false
+		anchor.Transparency = 1
+		anchor.Size = Vector3.new(1, 1, 1)
+		anchor.CFrame = CFrame.new(c.X, Layout.PLOT_TOP + 16, c.Z)
+		anchor.Parent = beam.Parent
+		table.insert(homeFx, anchor)
+		local g = Instance.new("BillboardGui")
+		g.Size = UDim2.fromOffset(200, 44)
+		g.AlwaysOnTop = true
+		g.MaxDistance = 2000
+		g.LightInfluence = 0
+		local l = Instance.new("TextLabel")
+		l.Size = UDim2.fromScale(1, 1)
+		l.BackgroundTransparency = 1
+		l.Font = Enum.Font.FredokaOne
+		l.TextScaled = true
+		l.TextColor3 = gold
+		l.TextStrokeTransparency = 0
+		l.Text = "🏠 " .. Config.T("myCoop")
+		l.Parent = g
+		g.Parent = anchor
+		-- the label fades when you're home so it doesn't block the view
+		task.spawn(function()
+			while g.Parent do
+				local ch = player.Character
+				local r = ch and ch.PrimaryPart
+				local near = r ~= nil and (Vector3.new(r.Position.X, 0, r.Position.Z) - Vector3.new(c.X, 0, c.Z)).Magnitude < 30
+				g.Enabled = not near
+				beam.Transparency = if near then 0.9 else 0.6
+				task.wait(0.3)
+			end
+		end)
+	end
+	player:GetAttributeChangedSignal("Plot"):Connect(markHome)
+	task.spawn(markHome)
+
 	-- the bounty crown floats over whoever is the richest pigeon on the server
 	task.spawn(function()
 		while true do

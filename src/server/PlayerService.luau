@@ -222,7 +222,7 @@ local function onTalent(player: Player, key: any)
 	end
 	local t = Config.Talent(key)
 	local pts = attrN(player, "TalentPts", 0)
-	if not t or pts < 1 or attrN(player, "Tal_" .. key, 0) >= t.max then
+	if not t or pts < 1 or attrN(player, "Tal_" .. key, 0) >= Config.TalentCap(t, attrN(player, "Rebirths", 0)) then
 		return
 	end
 	player:SetAttribute("TalentPts", pts - 1)
@@ -1083,7 +1083,7 @@ local function onPlayerAdded(player: Player)
 	end
 	for _, t in Config.Talents do
 		local v = if typeof(data.tal) == "table" then tonumber(data.tal[t.key]) else 0
-		player:SetAttribute("Tal_" .. t.key, math.clamp(math.floor(v or 0), 0, t.max))
+		player:SetAttribute("Tal_" .. t.key, math.clamp(math.floor(v or 0), 0, Config.TalentCap(t, Config.Rebirth.max)))
 	end
 	player:SetAttribute("GiftAt", now() + Config.GiftEvery)
 	local gmap: { [string]: number } = {}

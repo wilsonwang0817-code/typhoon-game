@@ -279,12 +279,21 @@ function Config.XPNeed(level: number): number
 	return math.floor(100 * level ^ 1.4)
 end
 Config.Talents = {
-	{ key = "power", max = 10, per = 0.08 }, -- +8% damage on every attack
+	{ key = "power", max = 10, per = 0.08, pvp = true }, -- +8% damage on every attack
 	{ key = "wings", max = 10, per = 3 }, -- +3 max speed, -4% flap cost
-	{ key = "tough", max = 10, per = 0.06 }, -- lose 6% fewer coins when hit
-	{ key = "quick", max = 10, per = 0.06 }, -- dart regen and gust cooldown 6% faster
+	{ key = "tough", max = 10, per = 0.06, pvp = true }, -- lose 6% fewer coins when hit
+	{ key = "quick", max = 10, per = 0.06, pvp = true }, -- dart regen and gust cooldown 6% faster
 	{ key = "greed", max = 10, per = 0.05 }, -- food is worth 5% more
 }
+-- Combat talents (pvp) stop at 10 so veterans can't become unbeatable. The others get +1 cap
+-- per rebirth, up to 20. Points earned after everything is maxed are kept for later caps.
+Config.TalentRebirthCap = 10
+function Config.TalentCap(t: any, rebirths: number): number
+	if t.pvp then
+		return t.max
+	end
+	return t.max + math.min(rebirths, Config.TalentRebirthCap)
+end
 
 -- Egg info for any egg source (world boss or creature): tier, eggMin, eggMax, special?, specialChance?
 -- Eggs given as rewards (tutorial, daily quests, playtime, AFK lounge, weekly party).
@@ -788,6 +797,8 @@ S.en = {
 	tal_quick_d = "Darts recharge and gust cools down 6% faster",
 	tal_greed = "Greedy",
 	tal_greed_d = "Food is worth 5% more",
+	myCoop = "YOUR COOP",
+	talCapNote = "Power, Tough and Quick stop at Lv 10 (fair fights). Wings and Greedy go +1 higher per rebirth, up to Lv 20.",
 	tLevelUp = "Level up! Lv %d · +1 talent point",
 	draft = "DRAFTING!",
 	tMVP = "MVP! You dealt the most damage to the %s · a rare egg is yours",
@@ -1148,6 +1159,8 @@ S.zh = {
 	tal_quick_d = "羽毛鏢回復、風壓冷卻快 6%",
 	tal_greed = "貪吃",
 	tal_greed_d = "食物價值 +5%",
+	myCoop = "你的鴿舍",
+	talCapNote = "力量、韌性、敏捷最高 10 級（保持 PVP 公平）。翅膀、貪吃每重生一次上限 +1，最高 20 級。",
 	tLevelUp = "升級！Lv %d · +1 天賦點",
 	draft = "跟飛加速！",
 	tMVP = "MVP！你對 %s 造成最多傷害 · 稀有蛋直接給你",

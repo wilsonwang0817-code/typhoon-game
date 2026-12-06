@@ -619,11 +619,12 @@ function HUD.start(Flight, Interact, audio)
 				local b = buttons[t.key]
 				if b then
 					local lv = num("Tal_" .. t.key)
-					if lv >= t.max then
+					local cap = Config.TalentCap(t, num("Rebirths"))
+					if lv >= cap then
 						b.Text = Config.T("maxed") .. "\n" .. Config.T("lvl", lv)
 						b.BackgroundColor3 = Color3.fromRGB(220, 225, 230)
 					else
-						b.Text = "+1\n" .. Config.T("lvl", lv) .. " / " .. t.max
+						b.Text = "+1\n" .. Config.T("lvl", lv) .. " / " .. cap
 						b.BackgroundColor3 = if pts > 0 then TAXI else Color3.fromRGB(230, 232, 236)
 					end
 				end
@@ -632,6 +633,7 @@ function HUD.start(Flight, Interact, audio)
 		local level = math.max(1, num("Level"))
 		openModal(Config.T("talTitle", level), Config.T("talBody"), function(area)
 			header = text(area, { TextSize = 18, LayoutOrder = 0, ZIndex = 23, TextColor3 = Color3.fromRGB(40, 110, 190) })
+			text(area, { Text = Config.T("talCapNote"), Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = MUTE, LayoutOrder = 0, ZIndex = 23 }, UDim.new(1, 0))
 			for i, t in Config.Talents do
 				local _, b = row(area, i, Config.T("tal_" .. t.key), Config.T("tal_" .. t.key .. "_d"))
 				buttons[t.key] = b
